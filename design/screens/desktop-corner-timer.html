@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shrunk to the corner while you work</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&amp;family=Sofia+Sans:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#17130F}a:hover{color:#D6361F}
+@keyframes pen{from{stroke-dashoffset:1;stroke-opacity:0}2%{stroke-opacity:1}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+.pen{stroke-dasharray:1 2;animation:pen .4s cubic-bezier(.45,.1,.4,1) backwards}
+.pop{animation:pop .01s backwards}
+@media (prefers-reduced-motion: reduce){.pen,.pop{animation:none}}
+@keyframes rec{0%,55%{opacity:1}56%,100%{opacity:0}}
+.rec{animation:rec 1.6s linear infinite}
+@media (prefers-reduced-motion: reduce){.rec{animation:none}}
+</style>
+<div style="position:relative; width:1200px; height:760px; box-sizing:border-box; overflow:hidden; background:#3d5a4c; color:#F3EDE0; font-family:'Sofia Sans','Helvetica Neue',sans-serif; font-weight:500">
+<img src="images/d_editor.png" alt="A code editor and a terminal, tiled" style="position:absolute; inset:0; width:1200px; height:760px; display:block">
+<div style="position:absolute; right:34px; bottom:34px; width:372px; height:128px; box-sizing:border-box; padding:0 26px 0 22px; background:#000; display:flex; align-items:center; justify-content:space-between">
+<a href="desktop-recording.html" aria-label="1 hour 24 minutes, make it big again" style="color:#F3EDE0; text-decoration:none; display:flex; align-items:center; gap:7px; font-family:'Sofia Sans Extra Condensed','Arial Narrow',sans-serif; font-weight:800; font-size:128px; line-height:128px; letter-spacing:-0.02em"><span>1</span><span class="rec" style="display:block; width:26px; height:26px; border-radius:50%; background:#D6361F"></span><span>24</span></a>
+<div style="display:flex; flex-direction:column; align-items:flex-start">
+<button type="button" style="appearance:none; border:0; background:transparent; padding:0; margin:0; color:inherit; cursor:pointer; text-align:left; font-family:'Sofia Sans','Helvetica Neue',sans-serif; font-weight:700; font-size:22px; line-height:44px; width:82px">pause</button>
+<a href="desktop-finished.html" style="color:#F3EDE0; text-decoration:none; font-family:'Sofia Sans','Helvetica Neue',sans-serif; font-weight:700; font-size:22px; line-height:44px">end</a>
+</div>
+</div>
+</div>
+</body>
+</html>

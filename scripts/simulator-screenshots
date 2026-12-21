@@ -1,0 +1,23 @@
+#!/bin/bash
+# Runs the built app in simulators and saves pictures. macOS only.
+# usage: simulator-screenshots path/to/proveit.app output-folder
+set -euo pipefail
+app=$1 out=$2
+mkdir -p "$out"
+
+shoot() { # device-name label
+  local id
+  id=$(xcrun simctl list devices available -j | jq -r --arg n "$1" \
+    '[.devices | to_entries | sort_by(.key) | reverse[] | .value[] | select(.name == $n)][0].udid // empty')
+  if [ -z "$id" ]; then echo "no simulator called $1" >&2; return 1; fi
+  xcrun simctl bootstatus "$id" -b >/dev/null
+  xcrun simctl install "$id" "$app"
+  xcrun simctl launch "$id" io.github.edwrdq.proveit
+  sleep 8
+  xcrun simctl io "$id" screenshot "$out/$2.png"
+  xcrun simctl shutdown "$id"
+}
+
+xcrun simctl list devices available
+shoot "iPhone 17" medium
+shoot "iPhone 17 Pro Max" large

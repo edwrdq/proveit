@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recording while another app is open</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&amp;family=Sofia+Sans:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#17130F}a:hover{color:#D6361F}
+@keyframes pen{from{stroke-dashoffset:1;stroke-opacity:0}2%{stroke-opacity:1}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+.pen{stroke-dasharray:1 2;animation:pen .4s cubic-bezier(.45,.1,.4,1) backwards}
+.pop{animation:pop .01s backwards}
+@media (prefers-reduced-motion: reduce){.pen,.pop{animation:none}}
+@keyframes rec{0%,55%{opacity:1}56%,100%{opacity:0}}
+.rec{animation:rec 1.6s linear infinite}
+@media (prefers-reduced-motion: reduce){.rec{animation:none}}
+</style>
+<div style="position:relative; width:390px; height:844px; box-sizing:border-box; overflow:hidden; background:#23457A; color:#F3EFE6; font-family:'Sofia Sans','Helvetica Neue',sans-serif; font-weight:500; ">
+<svg role="img" aria-label="Album cover: a pale moon over mountains" viewBox="0 0 390 390" width="390" height="390" style="position:absolute; left:0; top:0; display:block"><rect width="390" height="390" fill="#2F5D8A"></rect><circle cx="205" cy="150" r="96" fill="#F3EFE6"></circle><path d="M0,390V290L96,186L176,268L280,150L390,262V390Z" fill="#E8B13A"></path><path d="M0,390V346L120,280L236,344L330,296L390,330V390Z" fill="#A8402F"></path></svg>
+<div style="position:absolute; left:26px; right:26px; top:414px; font-size:28px; font-weight:700; line-height:36px">some song<br>whoever made it</div>
+<div style="position:absolute; left:26px; right:26px; top:510px; height:4px; background:#0F2447"><div style="width:148px; height:4px; background:#F3EFE6"></div></div>
+<div style="position:absolute; left:26px; right:26px; top:536px; display:flex; justify-content:space-between">
+<button type="button" aria-label="previous" style="appearance:none; border:0; background:transparent; padding:0; margin:0; color:inherit; cursor:pointer; text-align:left; width:64px; height:64px; display:flex; align-items:center; justify-content:center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32"><path d="M26,5V27L10,16ZM6,5V27" fill="#F3EFE6" stroke="#F3EFE6" stroke-width="2.5" stroke-linejoin="round"></path></svg></button><button type="button" aria-label="pause music" style="appearance:none; border:0; background:transparent; padding:0; margin:0; color:inherit; cursor:pointer; text-align:left; width:64px; height:64px; display:flex; align-items:center; justify-content:center"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 32 32"><path d="M9,5V27M23,5V27" fill="none" stroke="#F3EFE6" stroke-width="2.5" stroke-linejoin="round"></path></svg></button><button type="button" aria-label="next" style="appearance:none; border:0; background:transparent; padding:0; margin:0; color:inherit; cursor:pointer; text-align:left; width:64px; height:64px; display:flex; align-items:center; justify-content:center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32"><path d="M6,5V27L22,16ZM26,5V27" fill="#F3EFE6" stroke="#F3EFE6" stroke-width="2.5" stroke-linejoin="round"></path></svg></button>
+</div>
+<a href="phone-recording.html" aria-label="proveit is still recording, 1 hour 24 minutes. Go back to it" style="position:absolute; right:16px; bottom:40px; width:236px; height:148px; background:#000; color:#F3EDE0; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:10px; font-family:'Sofia Sans Extra Condensed','Arial Narrow',sans-serif; font-weight:800; font-size:138px; line-height:148px; letter-spacing:-0.02em"><span>1</span><span class="rec" style="display:block; flex:none; width:30px; height:30px; border-radius:50%; background:#D6361F"></span><span>24</span></a>
+</div>
+</body>
+</html>

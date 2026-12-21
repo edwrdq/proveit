@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recording, screen dimmed</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&amp;family=Sofia+Sans:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#17130F}a:hover{color:#D6361F}
+@keyframes pen{from{stroke-dashoffset:1;stroke-opacity:0}2%{stroke-opacity:1}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+.pen{stroke-dasharray:1 2;animation:pen .4s cubic-bezier(.45,.1,.4,1) backwards}
+.pop{animation:pop .01s backwards}
+@media (prefers-reduced-motion: reduce){.pen,.pop{animation:none}}
+@keyframes rec{0%,55%{opacity:1}56%,100%{opacity:0}}
+.rec{animation:rec 1.6s linear infinite}
+@media (prefers-reduced-motion: reduce){.rec{animation:none}}
+</style>
+<a href="phone-recording.html" aria-label="Wake the screen" style="display:block; text-decoration:none; position:relative; width:390px; height:844px; box-sizing:border-box; overflow:hidden; background:#000; color:#F3EDE0; font-family:'Sofia Sans','Helvetica Neue',sans-serif; font-weight:500; ">
+<div style="position:absolute; left:18px; top:48px; font-family:'Sofia Sans Extra Condensed','Arial Narrow',sans-serif; font-weight:800; font-size:452px; line-height:332px; letter-spacing:-0.02em; color:#000; -webkit-text-stroke:3px #F3EDE0; paint-order:stroke fill"><div>1</div><div>24</div></div>
+<div class="rec" style="position:absolute; left:226px; top:152px; width:108px; height:108px; border-radius:50%; background:#D6361F"></div>
+</a>
+</body>
+</html>

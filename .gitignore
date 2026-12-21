@@ -1,0 +1,7 @@
+# the original kit; design/ is the part of it we use
+/proveit-kit.zip
+# made by xcodegen from ios/project.yml
+/ios/*.xcodeproj
+/ios/App/Info.plist
+/build/
+.DS_Store

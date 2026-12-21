@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Puts the newest build on the iPhone over USB. Run it again whenever the app
+# expires (7 days with a free Apple ID). It installs over the old copy and never
+# uninstalls, which is what keeps the sessions on the phone.
+#
+# The app is built by GitHub Actions. This only downloads, signs and installs it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/proveit
+ipa=$cache/proveit.ipa
+mkdir -p "$cache"
+
+for tool in gh xtool; do
+  command -v "$tool" >/dev/null || { echo "missing: $tool (see README.md)" >&2; exit 1; }
+done
+
+run=$(gh run list --workflow ios.yml --branch main --status success --limit 1 \
+  --json databaseId,headSha --jq '.[0] | select(. != null) | "\(.databaseId) \(.headSha)"' || true)
+if [ -n "$run" ]; then
+  read -r id sha <<<"$run"
+  new=$(mktemp -d)
+  trap 'rm -rf "$new"' EXIT
+  if gh run download "$id" --name proveit-ipa --dir "$new"; then
+    mv "$new/proveit.ipa" "$ipa"
+    echo "build ${sha:0:7}"
+    [ "$sha" = "$(git rev-parse HEAD)" ] || echo "note: this is not your current commit"
+  fi
+fi
+[ -f "$ipa" ] || { echo "no build to install yet" >&2; exit 1; }
+
+xtool auth status | grep -q "Logged in" || xtool auth login --mode password
+xtool install --usb "$ipa"
