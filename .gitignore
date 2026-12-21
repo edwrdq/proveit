@@ -5,3 +5,4 @@
 /ios/App/Info.plist
 /build/
 .DS_Store
+/ios/LiveActivity/Info.plist

@@ -13,6 +13,7 @@ struct Drawing {
     // Lazily loaded once, on first use, and safe to read from any thread.
     static let full = Drawing(named: "wordmark-full")
     static let short = Drawing(named: "wordmark")
+    static let questions = Drawing(named: "question-marks")
 
     /// Stops the program if the file is missing or unreadable. The files ship
     /// inside the app, so that is a build mistake and the tests catch it.

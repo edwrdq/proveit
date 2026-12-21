@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - run: swift test --package-path ios/ProveitCore
       - run: |
           xcodebuild test -quiet -project ios/proveit.xcodeproj -scheme proveit \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
@@ -46,7 +47,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build/dd
       - run: >-
           scripts/simulator-screenshots build/dd/Build/Products/Debug-iphonesimulator/proveit.app
-          "${{ matrix.device }}" build/screenshots/${{ matrix.label }}.png
+          "${{ matrix.device }}" build/screenshots
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ matrix.label }}

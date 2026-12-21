@@ -5,13 +5,21 @@ import SwiftUI
 struct Wordmark: View {
     let drawing: Drawing
     let height: CGFloat
+    var color = Palette.ink
+    var writes = Writes.oncePerLaunch
+    var label = "proveit"
+
+    enum Writes { case oncePerLaunch, always }
 
     // @Environment reads a value the system provides, here the user's setting.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // SwiftUI views are values that get rebuilt all the time. @State is storage
     // that outlives the rebuilds; changing it redraws the view.
-    @State private var written = Wordmark.hasPlayed
+    @State private var written = false
+
+    /// Just there, with no writing.
+    @State private var still = false
 
     @MainActor private static var hasPlayed = false
 
@@ -25,10 +33,10 @@ struct Wordmark: View {
                     // trim keeps only the first part of the line, so growing it
                     // from 0 to 1 looks like writing.
                     .trim(from: 0, to: written ? 1 : 0)
-                    .stroke(Palette.ink, style: StrokeStyle(
+                    .stroke(color, style: StrokeStyle(
                         lineWidth: drawing.strokeWidth * scale, lineCap: .round, lineJoin: .round))
                     .animation(
-                        reduceMotion ? nil : .timingCurve(0.45, 0.1, 0.4, 1, duration: pen.strokes[i].duration)
+                        still ? nil : .timingCurve(0.45, 0.1, 0.4, 1, duration: pen.strokes[i].duration)
                             .delay(pen.strokes[i].start),
                         value: written)
             }
@@ -36,17 +44,19 @@ struct Wordmark: View {
                 Fitted(path: Path(ellipseIn: dot), viewBox: drawing.viewBox)
                     .fill(Palette.red)
                     .opacity(written ? 1 : 0)
-                    .animation(reduceMotion ? nil : .linear(duration: 0.01).delay(pen.dot), value: written)
+                    .animation(still ? nil : .linear(duration: 0.01).delay(pen.dot), value: written)
             }
         }
         .frame(width: drawing.viewBox.width * scale, height: height)
         .onAppear {
+            // Only the one on the start screen counts as the launch.
+            still = reduceMotion || (writes == .oncePerLaunch && Wordmark.hasPlayed)
             written = true
-            Wordmark.hasPlayed = true
+            if writes == .oncePerLaunch { Wordmark.hasPlayed = true }
         }
         // VoiceOver reads one word instead of twenty shapes.
         .accessibilityElement()
-        .accessibilityLabel("proveit")
+        .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
     }
 }

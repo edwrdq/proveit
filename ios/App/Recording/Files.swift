@@ -4,7 +4,8 @@ import Foundation
 ///
 ///     sessions/<id>/frames/000012.jpg   named by 5 second slot, so gaps are visible
 ///     sessions/<id>/video.mp4
-///     sessions/<id>/still.jpg
+///     sessions/<id>/still.jpg           slices of the session, for the finished screen
+///     sessions/<id>/sheet.jpg           24 small pictures, to draw strips from
 struct Files: Sendable {
     let root: URL
 
@@ -16,6 +17,7 @@ struct Files: Sendable {
     func frames(_ session: String) -> URL { folder(session).appending(path: "frames") }
     func video(_ session: String) -> URL { folder(session).appending(path: "video.mp4") }
     func still(_ session: String) -> URL { folder(session).appending(path: "still.jpg") }
+    func sheet(_ session: String) -> URL { folder(session).appending(path: "sheet.jpg") }
 
     func frame(_ session: String, slot: Int) -> URL {
         frames(session).appending(path: String(format: "%06d.jpg", slot))

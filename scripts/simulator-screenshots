@@ -1,12 +1,17 @@
 #!/bin/bash
-# Runs the built app in a simulator and saves a picture. macOS only.
-# usage: simulator-screenshots path/to/proveit.app "iPhone 17" picture.png
+# Runs the built app in a simulator and saves a picture of every screen. macOS only.
+# usage: simulator-screenshots path/to/proveit.app "iPhone 17" output-folder
 set -euo pipefail
-app=$1 device=$2 picture=$3
-mkdir -p "$(dirname "$picture")"
+app=$1 device=$2 out=$3
+images=$PWD/design/screens/images
+id=io.github.edwrdq.proveit
+mkdir -p "$out"
 
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
-xcrun simctl launch "$device" io.github.edwrdq.proveit
-sleep 8 # the wordmark takes about 3 seconds to write itself
-xcrun simctl io "$device" screenshot "$picture"
+xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+for screen in start look recording dimmed paused finished leftover history month all day; do
+  xcrun simctl launch --terminate-running-process "$device" $id -demo $screen "$images" >/dev/null
+  sleep 5 # the wordmark takes about 3 seconds to write itself
+  xcrun simctl io "$device" screenshot "$out/$screen.png" 2>/dev/null
+done

@@ -1,5 +1,8 @@
 # XcodeGen turns this file into the Xcode project, so no .xcodeproj is committed.
 name: proveit
+packages:
+  ProveitCore:
+    path: ProveitCore
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -8,17 +11,28 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Writes diagnostics.txt while recording. Take DIAGNOSTICS out for release.
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DIAGNOSTICS
 targets:
   proveit:
     type: application
     platform: iOS
     sources:
       - App
+      - Shared
+      - Fonts
       # Bundled straight from design/, so a redrawn wordmark needs no other change.
       - path: ../design/wordmark.svg
         buildPhase: resources
       - path: ../design/wordmark-full.svg
         buildPhase: resources
+      - path: ../design/question-marks.svg
+        buildPhase: resources
+      - path: ../design/pen-circles.json
+        buildPhase: resources
+    dependencies:
+      - package: ProveitCore
+      - target: LiveActivity
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.edwrdq.proveit
@@ -35,6 +49,30 @@ targets:
           UIColorName: paper
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Light
+        UIAppFonts: &fonts
+          - SofiaSansExtraCondensed-ExtraBold.ttf
+          - SofiaSans-Medium.ttf
+          - SofiaSans-Bold.ttf
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: Films you while you work, one picture every 5 seconds. Everything stays on this phone unless you share it.
+        NSPhotoLibraryAddUsageDescription: Saves your timelapse to Photos.
+  LiveActivity:
+    type: app-extension
+    platform: iOS
+    sources: [LiveActivity, Shared, Fonts]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.edwrdq.proveit.LiveActivity
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: LiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: proveit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: *fonts
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   proveitTests:
     type: bundle.unit-test
     platform: iOS
