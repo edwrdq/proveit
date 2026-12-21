@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Tests the session logic and storage on Linux, in the open-source Swift image.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image=proveit-swift:6.3
+docker image inspect "$image" >/dev/null 2>&1 || docker build -q -t "$image" - >/dev/null <<'D'
+FROM swift:6.3-noble
+RUN apt-get update -qq && apt-get install -y -qq libsqlite3-dev >/dev/null
+D
+mkdir -p build/core
+# Runs as you, and keeps its build output out of the source folder.
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src/ios/ProveitCore \
+  "$image" swift test --scratch-path /src/build/core "$@"
