@@ -1,23 +1,12 @@
 #!/bin/bash
-# Runs the built app in simulators and saves pictures. macOS only.
-# usage: simulator-screenshots path/to/proveit.app output-folder
+# Runs the built app in a simulator and saves a picture. macOS only.
+# usage: simulator-screenshots path/to/proveit.app "iPhone 17" picture.png
 set -euo pipefail
-app=$1 out=$2
-mkdir -p "$out"
+app=$1 device=$2 picture=$3
+mkdir -p "$(dirname "$picture")"
 
-shoot() { # device-name label
-  local id
-  id=$(xcrun simctl list devices available -j | jq -r --arg n "$1" \
-    '[.devices | to_entries | sort_by(.key) | reverse[] | .value[] | select(.name == $n)][0].udid // empty')
-  if [ -z "$id" ]; then echo "no simulator called $1" >&2; return 1; fi
-  xcrun simctl bootstatus "$id" -b >/dev/null
-  xcrun simctl install "$id" "$app"
-  xcrun simctl launch "$id" io.github.edwrdq.proveit
-  sleep 8
-  xcrun simctl io "$id" screenshot "$out/$2.png"
-  xcrun simctl shutdown "$id"
-}
-
-xcrun simctl list devices available
-shoot "iPhone 17" medium
-shoot "iPhone 17 Pro Max" large
+xcrun simctl bootstatus "$device" -b >/dev/null
+xcrun simctl install "$device" "$app"
+xcrun simctl launch "$device" io.github.edwrdq.proveit
+sleep 8 # the wordmark takes about 3 seconds to write itself
+xcrun simctl io "$device" screenshot "$picture"
