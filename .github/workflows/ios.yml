@@ -40,11 +40,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen && xcodegen --spec ios/project.yml
-      - name: start the simulator while the app builds
-        run: xcrun simctl boot "${{ matrix.device }}"
+      # Build first, then boot. Doing both at once makes the small runner ten times slower.
       - run: |
           xcodebuild build -quiet -project ios/proveit.xcodeproj -scheme proveit \
-            -destination 'platform=iOS Simulator,name=${{ matrix.device }}' -derivedDataPath build/dd
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build/dd
       - run: >-
           scripts/simulator-screenshots build/dd/Build/Products/Debug-iphonesimulator/proveit.app
           "${{ matrix.device }}" build/screenshots/${{ matrix.label }}.png
