@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Pushes, then waits until CI ends or a job fails, and prints compiler errors.
+# usage: ci [seconds to wait]
+set -uo pipefail
+git push -q
+sha=$(git rev-parse HEAD) id=
+until [ -n "$id" ]; do sleep 2; id=$(gh run list --workflow ios.yml --commit "$sha" --json databaseId -q '.[0].databaseId'); done
+end=$((SECONDS + ${1:-100}))
+while [ $SECONDS -lt $end ]; do
+  state=$(gh run view "$id" --json jobs -q '[.jobs[]|.conclusion // "" ]|join(",")')
+  case $state in *failure*) break ;; esac
+  [ "$(gh run view "$id" --json status -q .status)" = completed ] && break
+  sleep 5
+done
+gh run view "$id" --json jobs -q '.jobs[]|"\(.name): \(.status) \(.conclusion)"'
+gh run view "$id" --log-failed 2>/dev/null | grep -E 'error:|✘|failed' | sed 's/.*ios\///' | sort -u | cut -c1-260 | head -40
+echo "run $id"

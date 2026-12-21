@@ -12,9 +12,12 @@ enum Activities {
         // When a timer hits zero the system marks this stale and draws "done",
         // even though the app is asleep.
         let content = ActivityContent(state: state, staleDate: session.timerEnd)
-        let live = Activity<SessionActivity>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
-        if let activity = live.first {
-            Task { await activity.update(content) }
+        let live = Activity<SessionActivity>.activities.first { $0.activityState == .active || $0.activityState == .stale }
+        if let id = live?.id {
+            // Looked up again inside, because an Activity may not cross threads.
+            Task.detached {
+                await Activity<SessionActivity>.activities.first { $0.id == id }?.update(content)
+            }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             // Only possible while the app is on screen. Failing just means none is shown.
             _ = try? Activity.request(attributes: SessionActivity(), content: content)
@@ -22,8 +25,12 @@ enum Activities {
     }
 
     static func end() {
-        for activity in Activity<SessionActivity>.activities {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        // By ID, so that a session started right after this one keeps its own.
+        let ids = Set(Activity<SessionActivity>.activities.map(\.id))
+        Task.detached {
+            for activity in Activity<SessionActivity>.activities where ids.contains(activity.id) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
 

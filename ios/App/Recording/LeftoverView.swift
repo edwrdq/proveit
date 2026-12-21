@@ -13,8 +13,8 @@ struct LeftoverView: View {
                 BigLines([Words.length(session.length)] + (model.tagName(session).map { ["of \($0)"] } ?? []),
                          size: 118, unit: u, width: f.size.width - 50 * u)
                 Spacer()
-                choice("carry on") { model.carryOn() }
-                choice("end it") { model.endLeftover() }
+                choice("carry on", u) { model.carryOn() }
+                choice("end it", u) { model.endLeftover() }
             }
             .padding(.leading, 26 * u)
             .padding(.top, f.top + 20 * u)
@@ -24,9 +24,9 @@ struct LeftoverView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.paper)
+    }
 
-        func choice(_ word: String, _ action: @escaping () -> Void) -> some View {
-            Button(action: action) { Text(word).font(.big(80)).contentShape(Rectangle()) }.buttonStyle(.plain)
-        }
+    private func choice(_ word: String, _ unit: CGFloat, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(word).font(.big(80 * unit)).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
