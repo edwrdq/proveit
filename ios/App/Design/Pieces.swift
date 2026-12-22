@@ -21,6 +21,14 @@ struct LinkWord: View {
 }
 
 extension View {
+    /// The one solid button: paper on ink. The empty edge set matters: by default a
+    /// background near the bottom of the phone runs on to the edge of the screen.
+    func solidButton(_ unit: CGFloat) -> some View {
+        font(.words(24 * unit)).foregroundStyle(Palette.paper)
+            .padding(.horizontal, 30 * unit).frame(minHeight: 56 * unit)
+            .background(Palette.ink, ignoresSafeAreaEdges: [])
+    }
+
     /// The references put the line lower than SwiftUI's own underline does.
     func underlined(offset: CGFloat) -> some View {
         overlay(alignment: .bottom) { Rectangle().frame(height: 2).offset(y: offset - 4) }

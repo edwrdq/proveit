@@ -75,7 +75,7 @@ struct ActionWord: View {
 
 /// One line to type in, underlined, with the word that sends it.
 struct Entry: View {
-    let hint: String // for VoiceOver; the page's big word says it on screen
+    let hint: String // what to type
     let send: String
     let unit: CGFloat
     var keyboard = UIKeyboardType.default
@@ -89,14 +89,14 @@ struct Entry: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14 * unit) {
+            Text(hint).font(.words(22 * unit)).padding(.bottom, -14 * unit).accessibilityHidden(true)
             TextField("", text: $text)
                 .font(.words(28 * unit)).tint(Palette.ink).keyboardType(keyboard).textContentType(content)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).focused($focused)
                 .onSubmit(go).frame(minHeight: 44).underlined(offset: 4).accessibilityLabel(hint)
             HStack {
                 Button(action: go) {
-                    Text(working ? "wait" : send).font(.words(24 * unit)).foregroundStyle(Palette.paper)
-                        .padding(.horizontal, 30 * unit).frame(minHeight: 56 * unit).background(Palette.ink)
+                    Text(working ? "wait" : send).solidButton(unit)
                 }
                 .buttonStyle(.plain)
                 if let problem { Text(problem).font(.words(20 * unit)).padding(.leading, 14 * unit) }

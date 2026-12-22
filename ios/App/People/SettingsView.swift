@@ -101,8 +101,7 @@ struct AudienceView: View {
                         model.uploader.share(session, tag: model.tagName(session), friends: Array(friends), groups: Array(groups))
                         dismiss()
                     } label: {
-                        Text(old == nil ? "send" : "change").font(.words(24 * u)).foregroundStyle(Palette.paper)
-                            .padding(.horizontal, 30 * u).frame(minHeight: 56 * u).background(Palette.ink)
+                        Text(old == nil ? "send" : "change").solidButton(u)
                     }
                     .disabled(friends.isEmpty && groups.isEmpty)
                     if let old {

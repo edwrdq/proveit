@@ -22,7 +22,7 @@ struct SignInView: View {
     @State private var typingServer = false
 
     var body: some View {
-        BigPage(title: typingServer ? "server" : asked == nil ? "sign in" : "code") { u, _ in
+        BigPage(title: typingServer || model.account.address == nil ? "server" : asked == nil ? "sign in" : "code") { u, _ in
             Group {
                 if typingServer || model.account.address == nil {
                     VStack(alignment: .leading, spacing: 24 * u) {
@@ -87,7 +87,7 @@ private struct PeopleView: View {
                     // Asked once, when the first friend is there.
                     if !feed.friends.isEmpty, model.askAboutWorking {
                         VStack(alignment: .leading, spacing: 4 * u) {
-                            Text("show friends\nwhen you work?").font(.big(56 * u)).lineSpacing(-8 * u)
+                            BigLines(["show friends", "when you work?"], size: 56, unit: u, width: width - 52 * u)
                             HStack(spacing: 30 * u) {
                                 ActionWord("yes", u) { try await model.showWorking(true) }
                                 ActionWord("no", u) { try await model.showWorking(false) }

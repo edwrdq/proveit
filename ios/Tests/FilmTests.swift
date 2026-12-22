@@ -45,6 +45,16 @@ struct FilmTests {
         #expect(await Film.make("c", files) == .nothingFilmed)
     }
 
+    @Test func theSharedCopyIsSmallerAndComplete() async throws {
+        try film(45, "e")
+        #expect(await Film.make("e", files) == .ready)
+        let small = files.folder("e").appending(path: "share.mp4")
+        try await Shrink.video(files.video("e"), to: small)
+        let track = try #require(try await AVURLAsset(url: small).loadTracks(withMediaType: .video).first)
+        #expect(try await track.load(.naturalSize) == CGSize(width: 540, height: 960))
+        #expect(await Film.check(small, frames: 45))
+    }
+
     @Test func aFailedVideoKeepsTheFrames() async throws {
         try film(2, "d")
         // A folder where the video should go makes writing fail.

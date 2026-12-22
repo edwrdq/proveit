@@ -25,6 +25,7 @@ struct Demo {
 
     static var running: Bool { requested != nil }
     static var period: Period { requested.flatMap { Period(rawValue: $0.name) } ?? .week }
+    static var offset: Int { requested?.name == "history" ? -1 : 0 } // last week is full
     static var dimmed: Bool { requested?.name == "dimmed" }
 
     func model() -> AppModel {
@@ -124,6 +125,7 @@ enum Demo {
     static func ready() {}
     static let running = false
     static let period = Period.week
+    static let offset = 0
     static let dimmed = false
 }
 #endif

@@ -69,7 +69,7 @@ struct PageView: View {
     var body: some View {
         switch page {
         case .look: LookView()
-        case .history: HistoryView(period: Demo.period)
+        case .history: HistoryView(period: Demo.period, offset: Demo.offset)
         case .day(let day): DayView(day: day)
         case .friends: FriendsView()
         case .addFriend: AddFriendView()

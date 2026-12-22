@@ -20,6 +20,8 @@ final class Account {
     @ObservationIgnored private var again = false
     /// Called when syncing may have changed sessions or tags.
     @ObservationIgnored var changed: () -> Void = {}
+    /// Called after signing out, in whatever way.
+    @ObservationIgnored var signedOut: () -> Void = {}
     @ObservationIgnored let stills = NSCache<NSString, UIImage>()
 
     /// The server to use, unless another address is entered in settings.
@@ -102,7 +104,8 @@ final class Account {
         me = nil
         feed = Feed()
         stills.removeAllObjects()
-        for key in ["me", "feed", "uploads"] { try? store.setNote(key, nil) }
+        for key in ["me", "feed"] { try? store.setNote(key, nil) }
+        signedOut()
     }
 
     func deleteAccount() async throws {

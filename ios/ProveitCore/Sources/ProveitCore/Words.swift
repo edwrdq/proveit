@@ -6,7 +6,7 @@ public enum Words {
     public static func length(_ t: TimeInterval) -> String {
         let s = Int(t), h = s / 3600, m = s / 60 % 60
         if h > 0 { return m > 0 ? "\(h)h \(m)m" : "\(h)h" }
-        return m > 0 ? "\(m)m" : "\(s)s"
+        return m > 0 || s == 0 ? "\(m)m" : "\(s)s"
     }
 
     /// The big clock: hours and minutes, with minutes always two digits.

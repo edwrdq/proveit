@@ -189,7 +189,7 @@ struct ReportView: View {
                     try await model.account.act("POST", "/reports", body)
                     model.path.removeLast()
                 }
-                Text("what is wrong? a person reads it within a day").font(.words(20 * u))
+                Text("a person reads it within a day").font(.words(20 * u))
             }
             .padding(.horizontal, 26 * u)
         }

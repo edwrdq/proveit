@@ -205,7 +205,7 @@ struct HistoryTests {
 
 struct WordsTests {
     @Test func lengths() {
-        #expect([5040, 3000, 7200, 40, 0].map { Words.length($0) } == ["1h 24m", "50m", "2h", "40s", "0s"])
+        #expect([5040, 3000, 7200, 40, 0].map { Words.length($0) } == ["1h 24m", "50m", "2h", "40s", "0m"])
     }
 
     @Test func clockFace() {

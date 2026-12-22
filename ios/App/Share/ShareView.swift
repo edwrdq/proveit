@@ -29,21 +29,21 @@ struct ShareView: View {
                 Color.clear.overlay {
                     if let card { Image(decorative: card, scale: 1).resizable().scaledToFit() }
                 }
-                HStack(spacing: 36 * u) {
+                HStack(spacing: 28 * u) {
                     pick("tall", 0, shape == .tall, u) { shape = .tall }
                     pick("square", 1, shape == .square, u) { shape = .square }
                 }
                 .padding(.leading, 14 * u)
-                HStack(spacing: 36 * u) {
+                HStack(spacing: 28 * u) {
                     pick("picture", 2, !moving, u) { moving = false }
                     if model.maker.state(session.id) == .ready { pick("video", 3, moving, u) { moving = true } }
                     Spacer(minLength: 0)
                     Button { Task { await send() } } label: {
-                        Text(working ? "wait" : "share").font(.words(24 * u)).foregroundStyle(Palette.paper)
-                            .padding(.horizontal, 30 * u).frame(minHeight: 56 * u).background(Palette.ink)
+                        Text(working ? "wait" : "share").solidButton(u)
                     }
                     .buttonStyle(.plain)
                     .disabled(working)
+                    .layoutPriority(1)
                 }
                 .padding(.leading, 14 * u)
             }
@@ -79,6 +79,7 @@ struct ShareView: View {
                 .background { PenCircle(size: .small, shape: circle, shown: on, scale: u) }
         }
         .buttonStyle(.plain)
+        .layoutPriority(1)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

@@ -74,6 +74,7 @@ final class AppModel {
             self.choice = choice
         }
         answeredWorking = (try? store.note("answeredWorking")) == "yes"
+        account.signedOut = { [weak self] in self?.uploader.cancelAll() }
         account.changed = { [weak self] in self?.reload() }
         reload()
     }
@@ -126,6 +127,7 @@ final class AppModel {
         guard let tag = attempt({ try store.addTag(name, now: .now) }) ?? nil else { return }
         reload()
         choose { $0.tagID = tag.id }
+        syncSoon()
     }
 
     func renameTag(_ id: String, to name: String) {
@@ -213,7 +215,8 @@ final class AppModel {
         if new != face { face = new }
     }
 
-    var currentTag: String? { keeper.current.flatMap(tagName) }
+    var currentTag: String? { keeper.current.flatMap(tagName) ?? pretendTag }
+    private var pretendTag: String? // only for CI's pictures
 
     func togglePause() {
         guard let session = keeper.current else { return }
@@ -415,6 +418,7 @@ final class AppModel {
     func show(_ stage: Stage, face: Face = Face()) {
         self.stage = stage
         self.face = face
+        pretendTag = "chem"
     }
     #endif
 }

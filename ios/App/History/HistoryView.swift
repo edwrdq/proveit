@@ -4,7 +4,7 @@ import SwiftUI
 struct HistoryView: View {
     @Environment(AppModel.self) private var model
     @State var period = Period.week
-    @State private var offset = 0
+    @State var offset = 0
 
     var body: some View {
         GeometryReader { proxy in
@@ -21,10 +21,11 @@ struct HistoryView: View {
                                 .background { PenCircle(size: .small, shape: i, shown: period == p, scale: u) }
                         }
                         .buttonStyle(.plain)
+                        .layoutPriority(1) // before the empty space gets its share
                         .accessibilityAddTraits(period == p ? .isSelected : [])
                     }
                     Spacer(minLength: 0)
-                    LinkWord("back", size: 22 * u) { model.path.removeLast() }
+                    LinkWord("back", size: 22 * u) { model.path.removeLast() }.layoutPriority(1)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

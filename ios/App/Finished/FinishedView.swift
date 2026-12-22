@@ -18,8 +18,7 @@ struct FinishedView: View {
                 Spacer(minLength: 0)
                 HStack {
                     Button { model.share(session) } label: {
-                        Text("share").font(.words(24 * u)).foregroundStyle(Palette.paper)
-                            .padding(.horizontal, 30 * u).frame(minHeight: 56 * u).background(Palette.ink)
+                        Text("share").solidButton(u)
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -63,7 +62,8 @@ struct BigLines: View {
         let s = size * unit * shrink
         VStack(alignment: .leading, spacing: 0) {
             ForEach(lines, id: \.self) { line in
-                Text(line).font(.big(s)).tracking(-0.015 * s).lineLimit(1)
+                // The measured width can be a hair too small: shrink that much more.
+                Text(line).font(.big(s)).tracking(-0.015 * s).lineLimit(1).minimumScaleFactor(0.9)
                     .frame(height: s * 92 / 118)
             }
         }

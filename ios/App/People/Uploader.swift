@@ -66,6 +66,13 @@ final class Uploader: NSObject {
         save()
     }
 
+    /// What was waiting belongs to the account that is gone now.
+    func cancelAll() {
+        jobs = []
+        save()
+        background.getAllTasks { $0.forEach { $0.cancel() } }
+    }
+
     /// At launch and whenever the app comes back.
     func resume() async {
         guard account.isSignedIn else { return }
