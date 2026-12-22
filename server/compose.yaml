@@ -24,6 +24,52 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./pages:/pages:ro
       - caddy:/data
+  # Voice chat goes straight between phones. Where a network does not allow that, it
+  # goes through this. Only runs with COMPOSE_PROFILES=voice in .env.
+  relay:
+    image: coturn/coturn:4.19.2-r0-alpine
+    profiles: [voice]
+    restart: unless-stopped
+    # Docker is slow at publishing many ports, so it uses the computer's network.
+    network_mode: host
+    command:
+      - -c
+      - /dev/null # no config file
+      - --log-file=stdout
+      - --log-min-level=warning # so that nobody's address is written down
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49359
+      - --external-ip=${TURN_IP:-}
+      - --realm=${DOMAIN}
+      - --fingerprint
+      # The server hands out a password that works for a few hours, made with this.
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      # Voice only: 16 kB a second for each connection is plenty, and useless as a free proxy.
+      - --max-bps=16000
+      - --bps-capacity=2000000
+      - --user-quota=12
+      - --total-quota=180
+      - --no-tls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      # It must not lead to this computer, its containers or the host's own network.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.0.0.0-192.0.0.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=198.18.0.0-198.19.255.255
+      - --denied-peer-ip=240.0.0.0-255.255.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff
+      - --denied-peer-ip=64:ff9b::-64:ff9b::ffff:ffff
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 volumes:
   data:
   caddy:
