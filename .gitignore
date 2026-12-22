@@ -6,6 +6,8 @@
 /ios/Mac/Info.plist
 /ios/Mac/proveit.entitlements
 /build/
+# notes for yourself. What others should know is in PLAN.md
+/PROGRESS.md
 .DS_Store
 /ios/LiveActivity/Info.plist
 

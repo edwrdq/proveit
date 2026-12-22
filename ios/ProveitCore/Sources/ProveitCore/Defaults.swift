@@ -1,6 +1,6 @@
 import Foundation
 
-/// Decisions eddy has not made yet, plus the numbers that shape a video.
+/// Defaults that may still change, plus the numbers that shape a video.
 /// Change them here and nowhere else.
 public enum Defaults {
     public static let timerMinutes = 50

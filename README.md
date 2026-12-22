@@ -10,6 +10,8 @@ A free, open-source iPhone app that records a study or work session as a timelap
 
 Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet. There is a Mac app too (macOS 14 and up), and apps for Linux, Windows and Android in Kotlin, all on the same server.
 
+What is next, and where help is welcome: [PLAN.md](PLAN.md).
+
 ## What is where
 
 | | |

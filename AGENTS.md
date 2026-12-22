@@ -6,7 +6,7 @@ One complete app, backend included. No MVP split, no placeholder screens, no "co
 
 Native Swift and SwiftUI, iOS 17 and up. The Mac app (macOS 14 and up) is in `ios/Mac` and takes its model, sync and small parts from `ios/App`. No web views, no cross-platform UI framework. Session logic lives in a Swift package with no UI code. The apps for Android, Linux and Windows are in `kotlin/`, on the same backend: see `kotlin/README.md`.
 
-`PROGRESS.md` says what is done, what is next and what is untested. Keep it current. The steps and their STOP points are copied at the end of this file.
+`PLAN.md` says where the project stands and what is next. Keep it current. Detailed notes go in `PROGRESS.md`, which stays on your own computer and is not committed. The steps and their STOP points are copied at the end of this file.
 
 ## How to work
 
