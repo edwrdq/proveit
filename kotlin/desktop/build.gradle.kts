@@ -40,7 +40,7 @@ dependencies {
 // Windows has no ffmpeg, so the app brings its own, as a program next to it. GPL 3.
 val ffmpegVersion = "9.1"
 val bundled = layout.buildDirectory.dir("bundled")
-val fetchFfmpeg by tasks.registering {
+val fetchFfmpeg = tasks.register("fetchFfmpeg") {
     val out = bundled.map { it.dir("windows") }; val zip = temporaryDir.resolve("ffmpeg.zip")
     val from = "https://github.com/GyanD/codexffmpeg/releases/download/$ffmpegVersion/ffmpeg-$ffmpegVersion-essentials_build.zip"
     inputs.property("from", from); outputs.dir(out)

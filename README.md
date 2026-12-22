@@ -8,7 +8,7 @@ A free, open-source iPhone app that records a study or work session as a timelap
 - Everything stays on the phone unless you share that session. No ads, no tracking.
 - With an account, sessions sync between devices and can be shared with friends and groups. The app works fully without one.
 
-Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet.
+Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet. There are also apps for Linux, Windows and Android in Kotlin, on the same server.
 
 ## What is where
 
@@ -16,6 +16,7 @@ Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet.
 |---|---|
 | `ios/ProveitCore` | sessions, storage and sync, without any UI |
 | `ios/App`, `ios/LiveActivity` | the app and its Live Activity |
+| `kotlin` | the apps for Linux, Windows and Android: [how to build them](kotlin/README.md) |
 | `server` | the backend: [how to host it, and how other apps can use it](server/README.md) |
 | `design` | the approved screens and the drawn shapes |
 
@@ -48,6 +49,6 @@ GitHub Actions also runs the app's tests and takes a picture of every screen.
 
 [AGPL 3.0 or later](LICENSE). In short: use it, change it and run your own server. If you change it and let others use it, share your changes.
 
-Voice chat uses [WebRTC](ios/App/WebRTC-LICENSE.txt), on Linux through [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache 2.0) and on Android through [stream-webrtc-android](https://github.com/GetStream/webrtc-android) (Apache 2.0), and the fonts are [Sofia Sans](ios/Fonts/OFL.txt).
+Voice chat uses [WebRTC](ios/App/WebRTC-LICENSE.txt), on Linux and Windows through [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache 2.0) and on Android through [stream-webrtc-android](https://github.com/GetStream/webrtc-android) (Apache 2.0), and the fonts are [Sofia Sans](ios/Fonts/OFL.txt). The Windows app comes with [ffmpeg](https://ffmpeg.org) as a program of its own (GPL 3), [built by gyan.dev](https://github.com/GyanD/codexffmpeg/releases/tag/9.1). Its licence and the address of its source are next to it.
 
 **If you charge for it, you cannot call it proveit.** The rules for the name, and a permission for app stores, are in [LICENSE-ADDITIONS.md](LICENSE-ADDITIONS.md).

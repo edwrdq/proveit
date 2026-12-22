@@ -31,9 +31,9 @@ class FilmTest {
         assertEquals(1600 to 640, still.width to still.height)
         val left = Color(still.getRGB(5, 300)).red; val right = Color(still.getRGB(1595, 300)).red
         assertTrue(left < 40 && right > 215, "$left $right") // earliest on the left, and no black edge
-        val info = ProcessBuilder("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,pix_fmt:format=duration", "-of", "csv=p=0", folder.resolve("video.mp4").path)
-            .start().inputStream.bufferedReader().readText()
-        assertTrue(info.startsWith("h264,960,540,yuv420p") && "2.000000" in info, info)
+        val info = ProcessBuilder(ffmpeg, "-hide_banner", "-i", folder.resolve("video.mp4").path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        for (part in listOf("h264 (High)", "yuv420p(tv, bt709", "960x540", "Duration: 00:00:02.00")) assertTrue(part in info, info)
+        assertEquals(2, Film().seconds(folder.resolve("video.mp4")))
     }
 
     @Test fun aBrokenFrameIsSkipped() {
