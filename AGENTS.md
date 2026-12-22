@@ -47,6 +47,7 @@ While away, a Live Activity shows the running time on the lock screen and in the
 - A session counts for the day it started.
 - Friends see that I'm working, my tag and my running time only after I turn that on. The app asks when I add my first friend.
 - A nudge says `proveit???`. One per friend per day. Nudges can be turned off.
+- Reminders (asked for later): days and one time, made on the phone, and none on a day with work. They say `proveit???`.
 - If the app was killed during a session, the next launch offers to carry on or to end it at the last moment the app was running. No saved frame is lost.
 
 ## Design

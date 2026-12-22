@@ -3,6 +3,7 @@
 A free, open-source iPhone app that records a study or work session as a timelapse. Pick a tag, press the red circle, put the phone down facing you, work. At the end there is a short video, the time, and something to share.
 
 - Stopwatch, timer or pomodoro. One picture every 5 seconds, played at 30 a second: 1h 24m becomes 34 seconds.
+- Reminders on the days and at the time you pick, and only if you have not worked that day.
 - Leaving the app or locking the phone never stops the clock. The video skips that part.
 - Everything stays on the phone unless you share that session. No ads, no tracking.
 - With an account, sessions sync between devices and can be shared with friends and groups. The app works fully without one.

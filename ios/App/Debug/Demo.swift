@@ -67,6 +67,9 @@ struct Demo {
         case "history", "month", "all": model.path = [.history]
         case "day": model.path = [.history, .day(last!.day)]
         case "look": model.path = [.look]
+        case "remind":
+            model.remind { $0 = Reminder(weekdays: [2, 3, 4, 5, 6]) }
+            model.path = [.remind]
         case "signin": model.path = [.friends]
         case "friends", "person", "group", "shared", "me", "add", "audience", "news": people(model, last!)
         default: break

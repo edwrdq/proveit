@@ -62,7 +62,7 @@ struct RootView: View {
 
 /// Pages reached from the start screen, with the normal swipe to go back.
 enum Page: Hashable {
-    case look, history, friends, addFriend, newGroup, settings
+    case look, remind, history, friends, addFriend, newGroup, settings
     case day(String), person(String), group(String), share(String)
     case report(user: String?, share: String?)
 }
@@ -72,6 +72,7 @@ struct PageView: View {
     var body: some View {
         switch page {
         case .look: LookView()
+        case .remind: RemindView()
         case .history: HistoryView(period: Demo.period, offset: Demo.offset)
         case .day(let day): DayView(day: day)
         case .friends: FriendsView()

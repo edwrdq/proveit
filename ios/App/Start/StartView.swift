@@ -49,6 +49,10 @@ struct StartView: View {
                 StartCircle(unit: u) { start() }
                     .position(x: f.size.width / 2, y: f.size.height - 254 * u + 230 * u)
 
+                LinkWord("remind", size: 20) { model.path.append(.remind) }
+                    .padding(.leading, 26 * u)
+                    .frame(width: f.size.width, height: f.size.height - 226 * u, alignment: .bottomLeading)
+
                 LinkWord("look", size: 20) { model.path.append(.look) }
                     .padding(.trailing, 26 * u)
                     .frame(width: f.size.width, height: f.size.height - 226 * u, alignment: .bottomTrailing)

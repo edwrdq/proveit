@@ -21,8 +21,8 @@ shoot() { # screen, file name
   sleep 5 # the wordmark takes about 3 seconds to write itself
   xcrun simctl io "$device" screenshot "$out/$name.png" 2>/dev/null
 }
-for screen in start look recording dimmed paused finished leftover history month all day share signin friends person group shared me add audience news; do shoot $screen $screen; done
+for screen in start look remind recording dimmed paused finished leftover history month all day share signin friends person group shared me add audience news; do shoot $screen $screen; done
 # Again with the largest text size, where things are most likely to collide.
 xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
-for screen in start recording finished history share friends me; do shoot $screen large-text-$screen; done
+for screen in start remind recording finished history share friends me; do shoot $screen large-text-$screen; done
 xcrun simctl ui "$device" content_size large

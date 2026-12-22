@@ -73,6 +73,9 @@ final class AppModel {
         if let saved = try? store.note("choice"), let choice = try? JSONDecoder().decode(Choice.self, from: Data(saved.utf8)) {
             self.choice = choice
         }
+        if let saved = try? store.note("reminder"), let reminder = try? JSONDecoder().decode(Reminder.self, from: Data(saved.utf8)) {
+            self.reminder = reminder
+        }
         answeredWorking = (try? store.note("answeredWorking")) == "yes"
         account.signedOut = { [weak self] in self?.uploader.cancelAll() }
         account.changed = { [weak self] in self?.reload() }
@@ -83,6 +86,7 @@ final class AppModel {
         tags = attempt { try store.tags() } ?? tags
         sessions = attempt { try store.sessions().filter { !$0.isRunning } } ?? sessions
         if !tags.contains(where: { $0.id == choice.tagID }) { choice.tagID = nil }
+        scheduleReminders()
     }
 
     /// Saving can only fail when the phone is full or its storage is broken. The
@@ -151,12 +155,13 @@ final class AppModel {
         _ = await Camera.allowed()
         if choice.mode == .timer {
             // Asked here, where the reason is obvious. Refusing is fine.
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            _ = await allowNotifications()
         }
         guard let session = attempt({ try keeper.start(choice.plan, tagID: choice.tagID) }) else { return }
         attempt { try files.prepare(session.id) }
         Diagnostics.note("start \(session.id) \(session.plan.mode)")
         lastSlot = -1
+        scheduleReminders() // not today any more
         enterRecording()
     }
 
@@ -282,7 +287,10 @@ final class AppModel {
     }
 
     func phaseChanged(_ phase: ScenePhase) {
-        if phase == .active { Task { await refreshPeople() } }
+        if phase == .active {
+            scheduleReminders()
+            Task { await refreshPeople() }
+        }
         guard stage == .recording, let session = keeper.current else { return }
         Diagnostics.note("app \(phase)")
         switch phase {
@@ -317,6 +325,43 @@ final class AppModel {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["end"])
         center.removeDeliveredNotifications(withIdentifiers: ["end"])
+    }
+
+    // MARK: reminders
+
+    private(set) var reminder = Reminder()
+
+    func remind(_ change: (inout Reminder) -> Void) {
+        change(&reminder)
+        if let data = try? JSONEncoder().encode(reminder) {
+            attempt { try store.setNote("reminder", String(decoding: data, as: UTF8.self)) }
+        }
+        scheduleReminders()
+    }
+
+    /// Asks the first time only. false if refused.
+    func allowNotifications() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    /// Hands iOS the next 30 reminders, which it shows without the app. They are
+    /// single ones and not a weekly repeat, so that today's can be left out after
+    /// some work. iOS keeps 64 at most. Done again whenever the app is opened.
+    private func scheduleReminders() {
+        guard !Demo.running else { return }
+        let center = UNUserNotificationCenter.current(), most = 30
+        let worked = Set(sessions.map(\.day) + [keeper.current?.day].compactMap { $0 })
+        let times = reminder.next(most, after: .now, worked: worked, calendar: .current)
+        // Adding one with a known name replaces the old one.
+        for (i, time) in times.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = "proveit???"
+            content.sound = .default
+            center.add(UNNotificationRequest(identifier: "remind-\(i)", content: content,
+                                             trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: false)))
+        }
+        center.removePendingNotificationRequests(withIdentifiers: (times.count..<most).map { "remind-\($0)" })
+        center.removeDeliveredNotifications(withIdentifiers: (0..<most).map { "remind-\($0)" })
     }
 
     // MARK: history
