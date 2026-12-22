@@ -1,0 +1,15 @@
+name: kotlin
+on:
+  push:
+    paths: ["kotlin/**", ".github/workflows/kotlin.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd kotlin && ./gradlew :core:test --console=plain

@@ -118,6 +118,9 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 | `POST /friends` `{code}` | ask somebody. `POST /friends/<user>/accept`, `DELETE /friends/<user>` |
 | `POST /blocks` `{user}` | `DELETE /blocks/<user>` |
 | `POST /groups` `{name}` | `POST /groups/join` `{code}`, `PATCH /groups/<id>` `{name?, owner?}`, `DELETE /groups/<id>`, `DELETE /groups/<id>/members/<user>` |
+| `POST /groups/<id>/room` `{mode, work, rest}` | study together: opens a room (`timer` or `pomodoro`, minutes), or sits down in the one there is |
+| `GET /groups/<id>/room` | `{room}` or `{room: null}`. Ask every 2 seconds while waiting: after 20 seconds of silence your seat is empty. `startsIn` is in milliseconds. In a timer that has begun, `left` is the seconds left. In a pomodoro that has begun, `startsIn` is the next block of work. |
+| `POST /groups/<id>/room/start` | anybody in the room, once. Everybody starts 5 seconds later. `DELETE /groups/<id>/room` leaves. |
 | `POST /shares` | `{session, friends, groups, tag, length, startedAt, day, videoBytes, stillBytes}`. Gives links to `PUT` the two files to, with the given headers. Then `POST /shares/<id>/ready`. Sent again, it changes who sees it. With `backup: true` it is kept as a backup too. Without `friends` and `groups` it is only that, and who sees it stays as it was. 507 means that the space is full. |
 | `GET /backups` | `{saved: [{id, session}], refused: [session]}`. Refused ones were taken down after a report. Fetch a backup with `GET /shares/<id>/links`. |
 | `DELETE /backups` | deletes up to 50 and gives `{left}`: repeat until 0. What is also shared stays shared. |
@@ -136,4 +139,4 @@ A video is a session's own: H.264, 540 pixels wide, at 30 frames per second, one
 
     POCKETBASE=/path/to/pocketbase test/run
 
-Needs Node 22 and Docker. It uses its own servers and storage and leaves nothing behind. `node test/swift.mjs` runs the iPhone app's sync code against a real server.
+Needs Node 22 and Docker. It uses its own servers and storage and leaves nothing behind. `node test/swift.mjs` runs the iPhone app's sync code against a real server. `node test/kotlin.mjs` does that for the other apps.
