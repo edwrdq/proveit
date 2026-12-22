@@ -44,6 +44,12 @@ Go on with step 3 above, with `sudo` before `docker`. Google blocks outgoing por
 
 **Reports** arrive by email and in the dashboard under `reports`. Pick an `action` there and save: `remove video` deletes the share, `suspend person` signs them out for good. Answer within 24 hours: the App Store requires it.
 
+**Voice chat** goes straight between phones. Some networks, often at schools, do not allow that, and then it needs the relay (coturn). It only runs with `COMPOSE_PROFILES=voice`, `TURN_IP` and `TURN_SECRET` in `.env`, and these ports open: 3478 TCP and UDP, and 49160 to 49359 UDP. On Google Cloud:
+
+    gcloud compute firewall-rules create proveit-voice --allow=tcp:3478,udp:3478,udp:49160-49359 --target-tags=proveit
+
+It passes sound on without storing it, refuses addresses inside the host's network, and is too slow to be useful as a free proxy.
+
 **What R2 costs for a hundred active people.** If each shares one 34 second video a day, that is about 20 GB more every month. When everybody has filled their 500 MB it stops at 50 GB. The first 10 GB are free, then it is $0.015 per GB a month ($0.0185 for newer subscriptions, checked December 2026): **between $0.15 and $0.75 a month**. Watching costs nothing, because R2 does not charge for traffic, and the number of requests stays far inside the free allowance.
 
 `PROVEIT_BLOCKED_WORDS` is the filter for usernames, group names and shared tags. The App Store requires one, so add to it as reports come in.
