@@ -82,6 +82,7 @@ struct SyncTests {
         try b.store.deleteSession(s.id, now: b.clock.now)
         try await b.sync(); try await a.sync()
         #expect(try a.store.sessions().isEmpty)
+        #expect(try a.store.deletedSessions() == [s.id]) // so that its video can go
     }
 
     @Test func aRunningSessionWaitsUntilItIsOver() async throws {

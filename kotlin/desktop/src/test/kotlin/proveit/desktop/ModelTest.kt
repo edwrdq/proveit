@@ -50,6 +50,20 @@ class ModelTest {
     }
     private fun Model.lastID() = files.root.resolve("sessions").list()!!.single()
 
+    @Test fun aSessionDeletedOnAnotherDeviceLosesItsFiles() {
+        val m = launch(); val store = stores.last()
+        fun done(): String { m.start(); pass(10, m); m.end(); return (m.page as Page.Finished).session.id.also { m.files.folder(it).mkdirs(); m.files.video(it).writeText("a video") } }
+        val gone = done(); val kept = done()
+        val unknown = m.files.folder("unknown").apply { mkdirs() }
+        val r = store.record(Store.Kind.SESSION, gone)!!
+        store.markSynced(r)
+        store.applyFromServer(r.copy(deleted = true))
+        m.people.account.synced()
+        wait("the files to go") { !m.files.folder(gone).exists() }
+        assertEquals(listOf(kept), m.sessions.map { it.id })
+        assertTrue(m.files.video(kept).exists() && unknown.exists())
+    }
+
     @Test fun aTimerEndsByItself() {
         val m = launch(); var said = 0
         m.timerDone = { said++ }

@@ -50,6 +50,8 @@ class Store(driver: SQLiteDriver, path: String) : AutoCloseable {
     fun session(id: String): Session? = live(Kind.SESSION, id)?.let { json.decodeFromJsonElement(Session.serializer(), it) }
     fun save(session: Session, now: Long) = put(Kind.SESSION, session.id, Session.serializer(), session, now)
     fun deleteSession(id: String, now: Long) = markDeleted(Kind.SESSION, id, now)
+    /** The IDs of sessions deleted here or on another device. */
+    fun deletedSessions(): Set<String> = query("SELECT id FROM records WHERE kind = ? AND deleted = 1", Kind.SESSION.word) { it.getText(0) }.toSet()
 
     // Tags
 
