@@ -14,6 +14,7 @@
 		rewrite /add/* /add.html
 		rewrite /join/* /join.html
 		try_files {path} {path}.html
+		templates # fills in the contact address and so on, from .env
 		file_server
 	}
 }

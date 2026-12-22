@@ -15,7 +15,7 @@ You need a small Linux server with Docker, a domain name, S3-compatible storage 
         docker compose up -d --build
         docker compose exec proveit pocketbase --dir=/data superuser upsert you@example.com 'a long password'
 
-4. Replace `CONTACT_EMAIL`, `HOST_NAME` and `MAIL_SERVICE` in `pages/`.
+4. `CONTACT_EMAIL`, `HOST_NAME` and `MAIL_SERVICE` in `.env` appear on the privacy and rules pages.
 5. Open `https://<domain>/api/health`. The dashboard is at `https://<domain>/_/`.
 
 In the app: friends > server > your address.

@@ -18,11 +18,11 @@
 <h2>between people</h2>
 <p>The server keeps your friends, groups, blocks, kudos, nudges for 30 days, and reports. Friends never see your email address.</p>
 <h2>where</h2>
-<p>The database is on a server at HOST_NAME. Shared videos and daily backups of the database are at Cloudflare R2. Sign-in codes are sent by MAIL_SERVICE. They process this for us and for nothing else. Nothing is sold or given to anybody.</p>
+<p>The database is on a server at {{env "HOST_NAME"}}. Shared videos and daily backups of the database are at Cloudflare R2. Sign-in codes are sent by {{env "MAIL_SERVICE"}}. They process this for us and for nothing else. Nothing is sold or given to anybody.</p>
 <h2>how long</h2>
 <p>Until you delete it. Deleting your account in the app (friends, me, delete account) removes everything at once. Backups are kept for 14 days, and then your data is gone from those too. An account that never used its first code is removed after a day.</p>
 <h2>your rights</h2>
-<p>Export everything in the app (friends, me, export). For anything else, write to CONTACT_EMAIL.</p>
+<p>Export everything in the app (friends, me, export). For anything else, write to {{env "CONTACT_EMAIL"}}.</p>
 <p>Last changed: 21 December 2026</p>
 </main>
 </html>

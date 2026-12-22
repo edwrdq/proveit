@@ -57,7 +57,7 @@ targets:
           - SofiaSans-Bold.ttf
         NSSupportsLiveActivities: true
         # The server the app uses unless somebody enters another. Empty: it asks.
-        ProveitServer: ""
+        ProveitServer: https://proveit.edwrdq.com
         CFBundleURLTypes:
           - CFBundleURLName: io.github.edwrdq.proveit
             CFBundleURLSchemes: [proveit]
