@@ -26,7 +26,7 @@ interface RecordingActions {
 
 /** Reference: design/screens/desktop-recording.png. */
 @Composable
-fun RecordingScreen(face: Face, act: RecordingActions) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+fun RecordingScreen(face: Face, act: RecordingActions, voice: @Composable () -> Unit = {}) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
     CompositionLocalProvider(LocalUnit provides minOf(maxWidth / 1200, maxHeight / 760)) {
         // Ten hours and more need smaller digits.
         val part = if (face.hours.length > 1) 0.76f else 1f
@@ -35,6 +35,7 @@ fun RecordingScreen(face: Face, act: RecordingActions) = BoxWithConstraints(Modi
             RecordingDot(!face.paused, Modifier.size((140 * part).u))
             Big(face.minutes, 740 * part, 560 * part, color = Palette.chalk, spacing = -0.02)
         }
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 58.u, bottom = 108.u)) { voice() }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 56.u, end = 56.u, bottom = 36.u).height(64.u), Arrangement.SpaceBetween) {
             Box(Modifier.weight(1f, fill = false)) { Big(if (face.onBreak) "break" else face.tag.orEmpty(), 64, 64, color = Palette.chalk) }
             Press("shrink", act::resize) { Big("shrink", 64, 64, color = Palette.chalk) }

@@ -100,7 +100,7 @@ private fun Screen(model: Model) {
     when (val page = model.page) {
         // Without a portal or GStreamer the screen cannot be filmed, and is not offered.
         Model.Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (ScreenShare.works) Source.entries else listOf(Source.DESK))
-        Model.Page.Recording -> RecordingScreen(model.face, model)
+        Model.Page.Recording -> RecordingScreen(model.face, model) { model.people.group?.let { VoiceWords(model.people, it, Palette.chalk) } }
         is Model.Page.Leftover -> LeftoverScreen(page.session.length, model.tagName(page.session), model::carryOn, model::endLeftover)
         is Model.Page.Finished -> Finished(model, page.session)
         Model.Page.Friends -> FriendsScreen(model)

@@ -63,6 +63,9 @@ class PeoplePicturesTest {
         draw("together") { TogetherScreen(m, "g") }
         m.people.together.pretend("g", room); draw("room") { WaitingScreen(m, "g") }
         m.people.together.pretend("g", room, System.currentTimeMillis() + 60_000); draw("countdown") { CountdownScreen(m) }
+        m.people.voice.pretend(listOf(ann))
+        m.people.together.pretend("g", room.copy(voice = mapOf("ann" to "on", "cat" to "muted")), null); draw("room-voice") { WaitingScreen(m, "g") }
+        draw("recording-voice") { RecordingScreen(Face("0", "24", "chem"), m) { VoiceWords(m.people, "g", Palette.chalk) } }
     }
     @Test fun news() = draw("news") { NewsScreen(listOf("ann"), listOf("ben", "cat")) {} }
     @Test fun report() = model().let { m -> draw("report") { ReportScreen(m, "ben", null) } }

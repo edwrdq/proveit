@@ -48,6 +48,6 @@ GitHub Actions also runs the app's tests and takes a picture of every screen.
 
 [AGPL 3.0 or later](LICENSE). In short: use it, change it and run your own server. If you change it and let others use it, share your changes.
 
-Voice chat uses [WebRTC](ios/App/WebRTC-LICENSE.txt), and the fonts are [Sofia Sans](ios/Fonts/OFL.txt).
+Voice chat uses [WebRTC](ios/App/WebRTC-LICENSE.txt), on Linux through [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache 2.0), and the fonts are [Sofia Sans](ios/Fonts/OFL.txt).
 
 **If you charge for it, you cannot call it proveit.** The rules for the name, and a permission for app stores, are in [LICENSE-ADDITIONS.md](LICENSE-ADDITIONS.md).

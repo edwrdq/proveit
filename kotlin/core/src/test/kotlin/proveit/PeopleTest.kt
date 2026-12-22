@@ -100,7 +100,32 @@ class PeopleTest {
             var plan: Plan? = null
             while (plan == null && System.currentTimeMillis() < end) { plan = ann.together.due(); Thread.sleep(20) }
             assertEquals(Plan.pomodoro(40, 7), plan)
+            // Voice, with a pretend WebRTC that is connected once both have the other's words.
+            class Pretend : Sound {
+                var on = false; var open = 0
+                override fun start() { on = true }
+                override fun mute(on: Boolean) {}
+                override fun stop() { on = false }
+                override fun open(relay: Relay?, found: (CallNote.Candidate) -> Unit, event: (Sound.Event) -> Unit) = object : Sound.Line {
+                    init { open++; found(CallNote.Candidate("way", "0", 0)) }
+                    override fun offer() = "offer"
+                    override fun answer(sdp: String) = "answer".also { check(sdp == "offer") }
+                    override fun accept(sdp: String) = sdp == "answer"
+                    override fun add(candidates: List<CallNote.Candidate>) { check(candidates.single().sdp == "way"); event(Sound.Event.CONNECTED) }
+                    override fun close() { open-- }
+                }
+            }
+            fun wait(what: String, ok: () -> Boolean) { val until = System.currentTimeMillis() + 8000; while (!ok()) { if (System.currentTimeMillis() > until) fail(what); Thread.sleep(50) } }
+            val sounds = listOf(Pretend(), Pretend())
+            val (va, vb) = listOf(ann, ben).zip(sounds).map { (p, sound) -> Voice(p.account, sound) { Thread(it).start() } }
+            va.toggle(g.id); vb.toggle(g.id)
+            wait("both hear each other") { va.hears.map { it.username } == listOf("ben") && vb.hears.map { it.username } == listOf("ann") }
+            vb.mute(); wait("seen as muted") { ann.together.let { Server(address, System.getenv("PROVEIT_TEST_TOKEN")).ask<Map<String, Room>>("GET", "/api/proveit/groups/${g.id}/room")["room"]!!.voice[ben.account.me!!.id] } == "muted" }
+            vb.toggle(g.id); assertFalse(vb.isOn)
+            wait("gone") { va.hears.isEmpty() && sounds.all { it.open == if (it === sounds[0]) 0 else it.open } && !sounds[1].on }
+            vb.toggle(g.id); wait("back") { va.hears.size == 1 && vb.hears.size == 1 }
             ann.together.leave(); ben.together.leave()
+            wait("the room is over") { !va.isOn && !vb.isOn && sounds.none { it.on } }
             ann.account.loadFeed()
             assertNull(ann.account.feed.groups.single().room)
 

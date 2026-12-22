@@ -34,6 +34,7 @@ class People(private val store: Store, files: Files, now: () -> Long, private va
     val account = Account(store, SecretFile(files.root.resolve("account")), STANDARD, now)
     val uploads = Uploads(store, account, object : Uploads.Footage { override fun video(session: String) = files.video(session); override fun still(session: String) = files.still(session) })
     val together = Together(account, now, ::later)
+    val voice = Voice(account, Microphone(), now, ::later)
 
     // The shared code knows nothing of Compose. Reading `version` ties a screen to it.
     private var version by mutableStateOf(0)
@@ -51,13 +52,18 @@ class People(private val store: Store, files: Files, now: () -> Long, private va
     val problem get() = seen(uploads.problem)
     val fetching get() = seen(uploads.fetching)
     val room get() = seen(together.room)
+    val group get() = seen(together.group)
+    val voiceOn get() = seen(voice.isOn)
+    val muted get() = seen(voice.isMuted)
+    val hears get() = seen(voice.hears)
+    val voiceProblem get() = seen(voice.problem)
     val startsAt get() = seen(together.startsAt)
 
     /** New nudges and kudos, to show once. */
     var news by mutableStateOf<Pair<List<String>, List<String>>?>(null)
 
     init {
-        account.changed = ::bump; uploads.changed = ::bump; together.changed = ::bump
+        account.changed = ::bump; uploads.changed = ::bump; together.changed = { if (together.group == null) voice.hangUp(tell = false); bump() }; voice.changed = ::bump
         account.signedOut = { uploads.cancelAll(); together.leave() }
     }
 
@@ -68,6 +74,7 @@ class People(private val store: Store, files: Files, now: () -> Long, private va
         last = System.currentTimeMillis()
         later {
             account.sync()
+            account.loadMe() // it may have been changed on the phone
             uploads.run(sessions)
             account.loadFeed()
             val f = account.feed

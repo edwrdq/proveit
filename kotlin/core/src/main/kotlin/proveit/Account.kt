@@ -27,6 +27,8 @@ class Account(private val store: Store, private val secrets: Secrets, private va
     @Volatile var feedTime = now(); private set
 
     val isSignedIn get() = saved != null
+    /** My user id. */
+    val id get() = saved?.id
     /** Called when anything above has changed. */
     var changed: () -> Unit = {}
     /** Called when syncing may have changed sessions or tags. */

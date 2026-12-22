@@ -126,6 +126,15 @@ fun Entry(hint: String, send: String, start: String = "", digits: Boolean = fals
     }
 }
 
+/** `voice`, circled while it is on, and `mute` next to it. */
+@Composable
+fun VoiceWords(people: People, group: String, color: androidx.compose.ui.graphics.Color = Palette.ink, size: Int = 26) = Row(horizontalArrangement = Arrangement.spacedBy(34.u)) {
+    val on = people.voiceOn
+    Press("voice", { people.voice.toggle(group) }, Modifier.penCircle(on, PenSize.SMALL, 1, color), on) { Words("voice", size, color = color) }
+    if (on) { val word = if (people.muted) "unmute" else "mute"; Press(word, people.voice::mute) { Words(word, size, color = color) } }
+    people.voiceProblem?.let { Words(it, 22, color = color) }
+}
+
 /** The still of something shared. It is kept in memory only. */
 @Composable
 fun remoteStill(people: People, share: String): ImageBitmap? = produceState<ImageBitmap?>(null, share) {

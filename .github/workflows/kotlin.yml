@@ -12,5 +12,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg libxtst6 libxrandr2 libxdamage1 libxcomposite1 libgbm1 libglib2.0-0t64 # the last six for voice
       - run: cd kotlin && ./gradlew :core:test :desktop:test --console=plain

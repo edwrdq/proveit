@@ -363,10 +363,14 @@ fun WaitingScreen(model: Model, group: String) = BoxWithConstraints(Modifier.fil
         val all = room?.people.orEmpty()
         val size = if (all.size > 4) 72 else 118 // many people get smaller names, in two columns
         Row(Modifier.padding(start = 58.u, top = 178.u), Arrangement.spacedBy(60.u)) {
-            for (part in all.chunked(if (all.size > 4) 6 else 4)) Column { for (p in part) Big(p.username, size, size * 0.92) }
+            for (part in all.chunked(if (all.size > 4) 6 else 4)) Column { for (p in part) Row(horizontalArrangement = Arrangement.spacedBy(18.u)) {
+                Big(p.username, size, size * 0.92)
+                val says = if (p.id == people.me?.id) (if (people.voiceOn) (if (people.muted) "muted" else "voice") else null) else room?.voice?.get(p.id)?.let { if (it == "muted") "muted" else "voice" }
+                if (says != null) Words(says, 22, Modifier.align(Alignment.Bottom).padding(bottom = (size * 0.1).u))
+            } }
         }
         var problem by remember { mutableStateOf<String?>(null) }
-        problem?.let { Words(it, 22, Modifier.align(Alignment.BottomStart).padding(start = 58.u, bottom = 32.u)) }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 58.u, bottom = 32.u)) { problem?.let { Words(it, 22) }; VoiceWords(people, group) }
         Press("start", { people.later { problem = runCatching { people.together.start() }.exceptionOrNull()?.let { (it as? ServerError)?.message ?: "did not work" } } },
             Modifier.align(Alignment.BottomEnd).offset(90.u, 170.u).size(440.u).clip(CircleShape).background(Palette.red)) {
             Big("start", 132, 240, Modifier.align(Alignment.TopCenter).offset((-24).u), Color.White)
@@ -382,6 +386,7 @@ fun CountdownScreen(model: Model) = BoxWithConstraints(Modifier.fillMaxSize().ba
         fun left() = maxOf(1, ((at ?: 0) - System.currentTimeMillis() + 999) / 1000)
         val seconds by produceState(left(), at) { while (true) { value = left(); delay(50) } }
         Big(if (seconds < 100) "$seconds" else "${(seconds + 59) / 60}m", 740, 560, Modifier.align(Alignment.TopCenter).padding(top = 62.u), Palette.chalk, -0.02)
+        people.group?.let { Box(Modifier.align(Alignment.BottomStart).padding(start = 58.u, bottom = 108.u)) { VoiceWords(people, it, Palette.chalk) } }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 56.u, end = 56.u, bottom = 36.u).height(64.u), Arrangement.SpaceBetween) {
             Box(Modifier.weight(1f).clipToBounds()) { Big(people.room?.people.orEmpty().joinToString("  ") { it.username }, 64, 64, color = Palette.chalk) }
             Press("leave", model::leaveRoom) { Big("leave", 64, 64, color = Palette.chalk) }
