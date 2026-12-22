@@ -30,7 +30,7 @@ Set `ProveitServer` in `ios/project.yml` to your server's address, or leave it e
 
 ## Put it on your iPhone from Linux
 
-Apple's SDKs may only be used on Apple computers, so GitHub Actions builds the app and Linux only signs and installs it. Needs `gh` (signed in), `usbmuxd` and [xtool](https://github.com/xtool-org/xtool) 1.26.0.
+Apple's SDKs may only be used on Apple computers, so GitHub Actions builds the app and Linux only signs and installs it. Needs `gh` (signed in), `zip`, `unzip`, `usbmuxd` and [xtool](https://github.com/xtool-org/xtool) 1.26.0.
 
     scripts/phone
 
