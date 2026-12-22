@@ -4,6 +4,8 @@
 
 ## Host it
 
+Anyone may run a server. If you change the code, the AGPL asks you to offer your source to the people who use it: put your own link in `pages/index.html`. If you charge, you cannot call it proveit: see [LICENSE-ADDITIONS.md](../LICENSE-ADDITIONS.md).
+
 You need a small Linux server with Docker, a domain name, S3-compatible storage and an SMTP service.
 
 1. Point the domain's DNS `A` (and `AAAA`) record at the server. Open ports 80 and 443.

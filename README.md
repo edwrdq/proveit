@@ -42,3 +42,9 @@ With a free Apple ID the app stops opening after 7 days. Run the script again, a
     server/test/run       # the server. Needs Node 22, Docker and PocketBase.
 
 GitHub Actions also runs the app's tests and takes a picture of every screen.
+
+## Licence
+
+[AGPL 3.0 or later](LICENSE). In short: use it, change it and run your own server. If you change it and let others use it, share your changes.
+
+**If you charge for it, you cannot call it proveit.** The rules for the name, and a permission for app stores, are in [LICENSE-ADDITIONS.md](LICENSE-ADDITIONS.md).
