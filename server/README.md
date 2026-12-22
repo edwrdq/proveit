@@ -11,7 +11,7 @@ You need a small Linux server with Docker, a domain name, S3-compatible storage 
 3. On the server:
 
         git clone https://github.com/edwrdq/proveit && cd proveit/server
-        cp .env.example .env && nano .env
+        cp .env.example .env && chmod 600 .env && nano .env
         docker compose up -d --build
         docker compose exec proveit pocketbase --dir=/data superuser upsert you@example.com 'a long password'
 
@@ -19,6 +19,24 @@ You need a small Linux server with Docker, a domain name, S3-compatible storage 
 5. Open `https://<domain>/api/health`. The dashboard is at `https://<domain>/_/`.
 
 In the app: friends > server > your address.
+
+### On Google Cloud
+
+An `e2-micro` in `us-east1`, `us-central1` or `us-west1` with a standard disk of up to 30 GB is in the free tier. Its public address is not: $0.005 an hour, about $3.65 a month. In [Cloud Shell](https://shell.cloud.google.com), with your project picked:
+
+    gcloud services enable compute.googleapis.com
+    gcloud compute addresses create proveit --region=us-east1
+    gcloud compute firewall-rules create proveit-web --allow=tcp:80,tcp:443,udp:443 --target-tags=proveit
+    gcloud compute instances create proveit --zone=us-east1-b --machine-type=e2-micro \
+      --image-family=debian-13 --image-project=debian-cloud \
+      --boot-disk-size=30GB --boot-disk-type=pd-standard --address=proveit --tags=proveit
+    gcloud compute addresses describe proveit --region=us-east1 --format='value(address)'
+
+The last line prints the address for the DNS record. If the DNS is at Cloudflare, set the record to *DNS only*. Then `gcloud compute ssh proveit --zone=us-east1-b` and:
+
+    sudo apt-get update && sudo apt-get install -y docker.io docker-cli docker-compose docker-buildx ca-certificates git nano
+
+Go on with step 3 above, with `sudo` before `docker`. Google blocks outgoing port 25, so use 587 for email.
 
 **Update:** read PocketBase's `CHANGELOG.md` first, because it is not at 1.0 yet. Change the version and checksums in `Dockerfile`, run the tests, then `git pull && docker compose up -d --build`.
 
