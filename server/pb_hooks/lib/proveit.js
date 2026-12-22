@@ -71,13 +71,20 @@ function code(app, collection) {
   }
 }
 
-/** Nobody can use an insult or worse as a name. The host's own list, one word per line. */
-function cleanName(text) {
+/** The host's own list of insults and worse, in PROVEIT_BLOCKED_WORDS. */
+function isBad(text) {
   const words = ($os.getenv("PROVEIT_BLOCKED_WORDS") || "").toLowerCase().split(/[\s,]+/).filter(Boolean)
   const flat = text.toLowerCase().replace(/[^a-z0-9]/g, "")
-  if (words.some((w) => flat.includes(w))) throw new BadRequestError("pick another name")
+  return words.some((w) => flat.includes(w))
+}
+
+function cleanName(text) {
+  if (isBad(text)) throw new BadRequestError("pick another name")
   return text
 }
+
+/** A tag is private until it is shown to others. Then a bad one is left out. */
+const cleanTag = (text) => isBad(text) ? "" : text
 
 function usedBytes(app, owner) {
   return many(app, "shares", "owner = {:owner}", { owner }).reduce((n, s) => n + s.getInt("videoBytes") + s.getInt("stillBytes"), 0)
@@ -121,5 +128,5 @@ function leave(app, group, user) {
 
 module.exports = {
   s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
-  visibleShare, ownShare, person, code, cleanName, usedBytes, dropFiles, unfriend, leave,
+  visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, dropFiles, unfriend, leave,
 }

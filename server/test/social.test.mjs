@@ -201,6 +201,17 @@ test("reports reach the host, who can remove a video and suspend a person", asyn
   assert.ok(!(await ben.call("GET", "/feed")).body.friends.some((f) => f.id === hal.id))
 })
 
+test("a tag with a blocked word is not shown to others", async () => {
+  await ann.call("POST", "/me", { showsWorking: true })
+  await ann.call("PUT", "/presence", { running: 5, paused: false, tag: "Bad-Word!" })
+  const s = await share(ann, { friends: [ben.id], tag: "my badword" })
+  const feed = (await ben.call("GET", "/feed")).body
+  assert.deepEqual([feed.working.map((w) => w.tag), feed.shares.find((x) => x.id === s.id).tag], [[""], ""])
+  await ann.call("DELETE", `/shares/${s.id}`)
+  await ann.call("DELETE", "/presence")
+  await ann.call("POST", "/me", { showsWorking: false })
+})
+
 test("usernames", async () => {
   const set = async (who, username) => (await who.call("POST", "/me", { username })).status
   assert.deepEqual([await set(dan, "Ann"), await set(dan, "x"), await set(dan, "a b c"), await set(dan, "bad_word"), await set(dan, "Dan_2")], [400, 400, 400, 400, 200])

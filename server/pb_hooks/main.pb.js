@@ -380,7 +380,7 @@ routerAdd("POST", "/api/proveit/shares", (e) => {
   }
   share.set("friends", friends)
   share.set("groups", groups)
-  share.set("tag", p.str(b.tag, 40))
+  share.set("tag", p.cleanTag(p.str(b.tag, 40)))
   if (!share.getBool("ready")) {
     const video = Math.floor(b.videoBytes), still = Math.floor(b.stillBytes)
     if (!(video > 0) || video > p.limits.videoBytes) throw new BadRequestError("the video is too large")
@@ -492,7 +492,7 @@ routerAdd("PUT", "/api/proveit/presence", (e) => {
   const lasts = b.paused === true ? 3600 : b.left > 0 ? Math.min(b.left, 86400) : 4 * 3600
   const w = p.one(e.app, "presence", "user = {:id}", { id: me.id }) || new Record(e.app.findCollectionByNameOrId("presence"))
   w.set("user", me.id)
-  w.set("tag", p.str(b.tag, 40))
+  w.set("tag", p.cleanTag(p.str(b.tag, 40)))
   w.set("zero", now - running * 1000)
   w.set("pausedAt", b.paused === true ? running : -1)
   w.set("expires", now + lasts * 1000)

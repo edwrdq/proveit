@@ -24,6 +24,8 @@ In the app: friends > server > your address.
 
 **Reports** arrive by email and in the dashboard under `reports`. Pick an `action` there and save: `remove video` deletes the share, `suspend person` signs them out for good. Answer within 24 hours: the App Store requires it.
 
+`PROVEIT_BLOCKED_WORDS` is the filter for usernames, group names and shared tags. The App Store requires one, so add to it as reports come in.
+
 ## Back up and restore
 
 PocketBase writes a zip of the database to the backup bucket every night at 03:17 and keeps 14. To restore on an empty server, steps 1 to 3 above and then:
