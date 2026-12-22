@@ -14,6 +14,7 @@ extension EnvironmentValues {
 /// A whole window, measured in design pixels from its top left corner.
 struct Sheet<Content: View>: View {
     var width: CGFloat = 1200, height: CGFloat = 760
+    var color = Palette.ink, back = Palette.paper
     @ViewBuilder let content: (CGFloat, CGSize) -> Content // unit, size of the window
 
     var body: some View {
@@ -24,8 +25,8 @@ struct Sheet<Content: View>: View {
                 .clipped()
                 .environment(\.unit, u)
         }
-        .foregroundStyle(Palette.ink)
-        .background(Palette.paper)
+        .foregroundStyle(color)
+        .background(back)
         .ignoresSafeArea()
     }
 }

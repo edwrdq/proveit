@@ -26,6 +26,11 @@ jobs:
         run: |
           xcodebuild build-for-testing -quiet -project ios/proveit.xcodeproj -scheme proveitMac \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd
+      # The voice test opens a real microphone, and nobody is there to say yes to it.
+      - name: allow the microphone on this machine
+        run: |
+          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" \
+            "INSERT OR REPLACE INTO access VALUES('kTCCServiceMicrophone','io.github.edwrdq.proveit',0,2,4,1,NULL,NULL,NULL,'UNUSED',NULL,0,$(date +%s),NULL,NULL,'UNUSED',0);"
       - name: test
         run: |
           xcodebuild test-without-building -quiet -project ios/proveit.xcodeproj -scheme proveitMac \

@@ -802,8 +802,7 @@ struct CountdownView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Sheet { u, size in
-            Color.black
+        Sheet(color: Palette.chalk, back: .black) { u, size in
             TimelineView(.periodic(from: .now, by: 0.05)) { context in
                 let left = Demo.running ? 3 : max(1, Int((model.together.startsAt ?? .now).timeIntervalSince(context.date).rounded(.up)))
                 Big(left < 100 ? "\(left)" : "\((left + 59) / 60)m", 740, 560, spacing: -0.02)
@@ -824,6 +823,5 @@ struct CountdownView: View {
             .padding(.horizontal, 56 * u).padding(.bottom, 36 * u)
             .frame(width: size.width, height: size.height, alignment: .bottom)
         }
-        .foregroundStyle(Palette.chalk)
     }
 }

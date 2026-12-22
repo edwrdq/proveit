@@ -34,7 +34,7 @@ struct ActionWord: View {
         } label: {
             Text(problem ?? (asking ? asks ?? word : word))
                 .font(.words(24 * unit)).multilineTextAlignment(.leading)
-                .frame(minHeight: 44).contentShape(Rectangle())
+                .frame(minHeight: Platform.line(unit)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -62,7 +62,7 @@ struct Entry: View {
             TextField("", text: $text)
                 .font(.words(28 * unit)).tint(Palette.ink).textFieldStyle(.plain).modifier(Keyboard(keys: keys))
                 .autocorrectionDisabled().submitLabel(.go).focused($focused)
-                .onSubmit(go).frame(minHeight: 44).underlined(offset: 4).accessibilityLabel(hint)
+                .onSubmit(go).frame(minHeight: Platform.line(unit)).underlined(offset: 4).accessibilityLabel(hint)
             HStack {
                 Button(action: go) {
                     Text(working ? "wait" : send).solidButton(unit)

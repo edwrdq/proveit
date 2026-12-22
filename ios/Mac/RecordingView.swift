@@ -6,9 +6,8 @@ struct RecordingView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Sheet { u, size in
+        Sheet(color: Palette.chalk, back: .black) { u, size in
             let face = model.face, part: CGFloat = face.hours.count > 1 ? 0.76 : 1 // ten hours and more need smaller digits
-            Color.black
             HStack(spacing: 34 * part * u) {
                 Big(face.hours, 740 * part, 560 * part, spacing: -0.02)
                 RecordingDot(blinks: !face.paused).frame(width: 140 * part * u, height: 140 * part * u)
@@ -39,7 +38,6 @@ struct RecordingView: View {
             .padding(.horizontal, 56 * u).padding(.bottom, 36 * u)
             .frame(width: size.width, height: size.height, alignment: .bottom)
         }
-        .foregroundStyle(Palette.chalk)
     }
 }
 
@@ -48,9 +46,8 @@ struct CornerTimer: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Sheet(width: 372, height: 128) { u, size in
+        Sheet(width: 372, height: 128, color: Palette.chalk, back: .black) { u, size in
             let face = model.face, digits: CGFloat = face.hours.count > 1 ? 104 : 128
-            Color.black
             DragsWindow()
             HStack(spacing: 0) {
                 Button { model.small = false } label: {
@@ -72,7 +69,6 @@ struct CornerTimer: View {
             .padding(.leading, 22 * u).padding(.trailing, 26 * u)
             .frame(width: size.width, height: size.height)
         }
-        .foregroundStyle(Palette.chalk)
         .buttonStyle(.plain)
     }
 }

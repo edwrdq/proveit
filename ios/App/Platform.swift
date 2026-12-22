@@ -11,6 +11,8 @@ enum Platform {
     static var isAsleep: Bool { UIApplication.shared.applicationState == .background }
     static func keepAwake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
     static func open(_ url: URL) { UIApplication.shared.open(url) }
+    /// The least height of a word to press: what Apple asks for under a finger.
+    static func line(_: CGFloat) -> CGFloat { 44 }
     static func tap() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
 
     /// Asks iOS for a little more time, in case the person leaves the app now.
@@ -48,6 +50,8 @@ enum Platform {
     }
 
     static func open(_ url: URL) { NSWorkspace.shared.open(url) }
+    /// A mouse needs no more than the design has.
+    static func line(_ unit: CGFloat) -> CGFloat { 44 * unit }
     static func tap() {}
 
     /// Quitting waits for this.
