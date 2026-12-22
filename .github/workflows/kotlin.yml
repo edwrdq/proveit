@@ -34,3 +34,19 @@ jobs:
           (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.txt 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -20 emulator.txt; exit 1; }
           cd kotlin && ./gradlew :android:connectedDebugAndroidTest --console=plain
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25 }
+      - run: cd kotlin; ./gradlew.bat :core:test :desktop:test :desktop:packageMsi --continue --console=plain
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: kotlin/desktop/build/compose/binaries/main/msi/*.msi }
+      - name: Install it and click through it
+        shell: pwsh
+        run: kotlin/desktop/windows/tour.ps1 (Get-Item kotlin/desktop/build/compose/binaries/main/msi/*.msi).FullName tour
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: windows-tour, path: tour }

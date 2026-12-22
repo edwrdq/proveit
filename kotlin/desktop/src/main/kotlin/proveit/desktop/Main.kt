@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import java.awt.Dimension
 import java.awt.Toolkit
-import java.io.File
 import java.io.RandomAccessFile
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -41,7 +40,7 @@ fun main() {
     show.delete()
     val model = Model.open(files)
     loadType()
-    followTheme()
+    computer.followTheme()
     Runtime.getRuntime().addShutdownHook(Thread { model.lookAway() })
 
     application {
@@ -60,21 +59,26 @@ fun main() {
         val recording = model.page == Page.Recording
         val filming = recording && !model.face.paused
         LaunchedEffect(filming, model.page, state.isMinimized, model.choice.film) { model.look(state.isMinimized) }
-        if (filming) DisposableEffect(Unit) { val awake = stayAwake(); onDispose { awake?.destroy() } }
+        if (filming) DisposableEffect(Unit) { val awake = computer.stayAwake(); onDispose { awake?.close() } }
 
         val icon = remember { BitmapPainter(Image.makeFromEncoded(Model::class.java.getResourceAsStream("/icon.png")!!.readBytes()).toComposeImageBitmap()) }
         val black = recording || model.page == Page.Countdown
         // Closing the window while recording only makes it small, so nobody ends a session by accident.
         Window({ if (recording) model.resize() else exitApplication() }, state, visible = !model.small, title = "proveit", icon = icon, undecorated = true) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(800, 507) }
+            // A window without Windows' own frame would grow over the taskbar.
+            if (windows) LaunchedEffect(state.position) {
+                val gc = window.graphicsConfiguration; val edge = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+                window.maximizedBounds = java.awt.Rectangle(edge.left, edge.top, gc.bounds.width - edge.left - edge.right, gc.bounds.height - edge.top - edge.bottom)
+            }
             LaunchedEffect(raise, model.small) { if (!model.small) { window.toFront(); window.requestFocus() } }
             LaunchedEffect(Unit) {
                 val home = { model.page == Page.Start }
                 model.people.refresh(home)
                 window.addWindowFocusListener(object : java.awt.event.WindowAdapter() { override fun windowGainedFocus(e: java.awt.event.WindowEvent) = model.people.refresh(home) })
             }
-            LaunchedEffect(Unit) { model.timerDone = { if (!window.isActive) notify("done") } }
-            CompositionLocalProvider(LocalStill provides remember { reducedMotion() }) {
+            LaunchedEffect(Unit) { model.timerDone = { if (!window.isActive) computer.notify("done") } }
+            CompositionLocalProvider(LocalStill provides remember { computer.reducedMotion() }) {
                 Box(Modifier.fillMaxSize()) {
                     Screen(model)
                     TopStrip(state, if (black) Palette.chalk else Palette.ink) { if (recording) model.resize() else exitApplication() }
@@ -90,7 +94,7 @@ fun main() {
             }
             Window({ model.resize() }, rememberWindowState(position = place, size = DpSize(372.dp, 128.dp)), title = "proveit timer", icon = icon,
                 undecorated = true, resizable = false, alwaysOnTop = true) {
-                CompositionLocalProvider(LocalStill provides remember { reducedMotion() }) { WindowDraggableArea { CornerTimer(model.face, model) } }
+                CompositionLocalProvider(LocalStill provides remember { computer.reducedMotion() }) { WindowDraggableArea { CornerTimer(model.face, model) } }
             }
         }
     }
@@ -100,8 +104,7 @@ fun main() {
 private fun Screen(model: Model) {
     if (model.page == Page.Start) model.people.news?.let { return NewsScreen(it.first, it.second) { model.people.news = null } }
     when (val page = model.page) {
-        // Without a portal or GStreamer the screen cannot be filmed, and is not offered.
-        Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (ScreenShare.works) Source.entries else listOf(Source.DESK))
+        Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (computer.filmsScreen) Source.entries else listOf(Source.DESK))
         Page.Recording -> RecordingScreen(model.face, model) { model.people.group?.let { VoiceWords(model.people, it, Palette.chalk) } }
         is Page.Leftover -> LeftoverScreen(page.session.length, model.tagName(page.session), model::carryOn, model::endLeftover)
         is Page.Finished -> Finished(model, page.session)
@@ -181,19 +184,4 @@ private fun WindowScope.TopStrip(state: WindowState, color: Color, close: () -> 
 @Composable
 private fun Button(label: String, click: () -> Unit, draw: DrawScope.() -> Unit) = Press(label, click, Modifier.size(38.dp, 40.dp)) {
     Canvas(Modifier.align(Alignment.Center).size(14.dp)) { drawContext.transform.scale(density, density, Offset.Zero); draw() }
-}
-
-/** Keeps the computer from falling asleep, and ends by itself if the app is killed. null where there is no systemd. */
-private fun stayAwake(): Process? = runCatching {
-    ProcessBuilder("systemd-inhibit", "--what=idle", "--who=proveit", "--why=recording", "tail", "--pid=${ProcessHandle.current().pid()}", "-f", "/dev/null")
-        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-}.getOrNull()
-
-private fun notify(words: String) { runCatching { ProcessBuilder("notify-send", "--app-name=proveit", words).start() } }
-
-/** KDE and GNOME each have a switch that turns animations off. */
-private fun reducedMotion(): Boolean {
-    val kde = runCatching { File(System.getProperty("user.home"), ".config/kdeglobals").readText() }.getOrDefault("")
-    if (Regex("(?m)^AnimationDurationFactor=0(\\.0*)?$").containsMatchIn(kde)) return true
-    return runCatching { ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").start().inputStream.bufferedReader().readText().trim() == "false" }.getOrDefault(false)
 }

@@ -17,7 +17,7 @@ import proveit.Defaults
  *
  * ffmpeg does the video. It runs as a program of its own and comes with the app.
  */
-class Film(private val ffmpeg: String = "ffmpeg") {
+class Film(private val ffmpeg: String = proveit.desktop.ffmpeg) {
     enum class Result { READY, NOTHING_FILMED, FAILED }
 
     fun make(folder: File): Result {
@@ -62,7 +62,10 @@ class Film(private val ffmpeg: String = "ffmpeg") {
 
     /** How long the video is, in whole seconds. */
     fun seconds(video: File): Int = runCatching {
-        ProcessBuilder("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video.path).start().inputStream.bufferedReader().readText().trim().toDouble()
+        // Asked for nothing but the input, ffmpeg describes it and gives up.
+        val said = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", video.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        val (h, m, s) = Regex("Duration: (\\d+):(\\d+):([\\d.]+)").find(said)!!.destructured
+        h.toInt() * 3600 + m.toInt() * 60 + s.toDouble()
     }.getOrDefault(1.0).let { maxOf(1, Math.round(it).toInt()) }
 
     private class Running(val process: Process) {

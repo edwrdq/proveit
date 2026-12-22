@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import java.io.File
 import java.io.InputStream
 import org.jetbrains.skia.Image
 
@@ -30,22 +29,19 @@ interface Eye {
     /** Programs that write JPEG pictures to their output, to try in turn. null: refused, so stop trying. [again]: they stopped by themselves. */
     fun open(again: Boolean): List<List<String>>?
     fun close() {}
+    /** Sends nothing while nothing changes, so its last picture stays good for as long as the program runs. */
+    val quiet get() = false
 }
 
 /** The webcam, read through ffmpeg. */
 class Webcam(private val inputs: () -> List<List<String>> = ::cameras) : Eye {
     override fun open(again: Boolean) = inputs().map {
-        listOf("ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin") + it + listOf("-vf", "fps=10", "-c:v", "mjpeg", "-q:v", "4", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-")
+        listOf(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin") + it + listOf("-vf", "fps=10", "-c:v", "mjpeg", "-q:v", "4", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-")
     }
 
     companion object {
-        private fun cameras(): List<List<String>> {
-            // Any ffmpeg input can stand in for the camera, so tests need no real one.
-            System.getenv("PROVEIT_CAMERA")?.let { return listOf(it.split(" ")) }
-            // One camera has several entries, and only some give pictures. The first that does is used.
-            return File("/dev").list().orEmpty().filter { it.matches(Regex("video\\d+")) }.sortedBy { it.drop(5).toInt() }
-                .map { listOf("-f", "v4l2", "-video_size", "1280x720", "-i", "/dev/$it") }
-        }
+        /** Any ffmpeg input can stand in for the camera, so tests need no real one. */
+        private fun cameras() = System.getenv("PROVEIT_CAMERA")?.let { listOf(it.split(" ")) } ?: computer.cameras()
     }
 }
 
@@ -93,6 +89,7 @@ class Lens(private val eye: Eye, private val refused: () -> Unit = {}) {
                     wanted
                 }
             } finally {
+                last = null
                 p.destroy()
                 p.onExit().join() // the next one can only open the camera once this one let go
             }
@@ -118,5 +115,5 @@ class Lens(private val eye: Eye, private val refused: () -> Unit = {}) {
     }
 
     /** The newest picture, unless it is old because the camera stopped sending. */
-    fun shot(): ByteArray? = current?.last?.takeIf { System.nanoTime() - it.at < 2_000_000_000 }?.jpeg
+    fun shot(): ByteArray? = current?.last?.takeIf { eye.quiet || System.nanoTime() - it.at < 2_000_000_000 }?.jpeg
 }

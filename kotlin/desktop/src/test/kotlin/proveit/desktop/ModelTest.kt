@@ -129,3 +129,25 @@ class ModelTest {
         assertNull(ScreenShare.firstNode(emptyList<Any>())); assertNull(ScreenShare.firstNode(null))
     }
 }
+
+/** What ffmpeg 9.1 prints on Windows, and what is asked of it there. */
+class WindowsTest {
+    @Test fun findsWebcams() {
+        val list = """
+            [in#0 @ 000001] "OBS Virtual Camera" (video)
+            [in#0 @ 000001]   Alternative name "@device_sw_{860BB310-5D01-11D0-BD3B-00A0C911CE86}\{A3FCE0F5}"
+            [in#0 @ 000001] "Integrated Camera" (video)
+            [in#0 @ 000001]   Alternative name "@device_pnp_\\?\usb#vid_04f2&pid_b6be&mi_00#6&1#{65e8773d}\global"
+            [in#0 @ 000001] "Microphone (Realtek)" (audio)
+            [in#0 @ 000001]   Alternative name "@device_cm_{33D9A762}\wave_{1}"
+        """.trimIndent()
+        assertEquals(listOf("@device_pnp_\\\\?\\usb#vid_04f2&pid_b6be&mi_00#6&1#{65e8773d}\\global", "@device_sw_{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\{A3FCE0F5}"), Windows.devices(list))
+        assertEquals(emptyList(), Windows.devices("Could not enumerate video devices (or none found)."))
+    }
+
+    @Test fun filmsTheScreenItIsOn() {
+        val (new, old) = Windows.grabs(65537, -1920, 0, 1920, 1080)
+        assertContains(new, "gfxcapture=hmonitor=65537:max_framerate=5")
+        assertEquals("-1920", old[old.indexOf("-offset_x") + 1]); assertEquals("1920x1080", old[old.indexOf("-video_size") + 1])
+    }
+}

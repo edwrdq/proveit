@@ -17,7 +17,7 @@ class Model(
     files: Files,
     store: Store,
     webcam: Eye = Webcam(),
-    screen: Eye = ScreenShare({ store.note("screen") }, { store.setNote("screen", it) }),
+    screen: Eye = computer.screen({ store.note("screen") }, { store.setNote("screen", it) }),
     private val film: Film = Film(),
     now: () -> Long = System::currentTimeMillis,
 ) : SharedModel(files, store, Microphone(), now), StartActions, RecordingActions {
@@ -59,7 +59,7 @@ class Model(
     override fun resize() { small = !small && page == Page.Recording }
     override fun finish(session: Session) { small = false; super.finish(session) }
 
-    fun web(page: String) { people.address?.let { runCatching { ProcessBuilder("xdg-open", "$it/$page").start() } } }
+    fun web(page: String) { people.address?.let { computer.browse("$it/$page") } }
 
     /** Copies the video to the videos folder. Gives back whether it worked. */
     fun saveVideo(s: Session): Boolean = runCatching { files.video(s.id).copyTo(videoFile(s.startedAt, tagName(s)), overwrite = true) }.onFailure { System.err.println("save: ${it.message}") }.isSuccess
@@ -70,12 +70,12 @@ class Model(
     private fun videoFile(startedAt: Long, name: String?): File {
         val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm").format(Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()))
         val safe = name?.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "-")
-        return userFolder("VIDEOS", "Videos").apply { mkdirs() }.resolve(listOfNotNull("proveit", time, safe).joinToString(" ") + ".mp4")
+        return computer.videos.apply { mkdirs() }.resolve(listOfNotNull("proveit", time, safe).joinToString(" ") + ".mp4")
     }
-    fun export() = people.account.export(userFolder("DOWNLOAD", "Downloads").apply { mkdirs() }.resolve("proveit-export.json"))
+    fun export() = people.account.export(computer.downloads.apply { mkdirs() }.resolve("proveit-export.json"))
     fun copy(text: String) { Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null) }
 
-    /** Puts the video on the clipboard, to paste into a chat. Linux has no share sheet. */
+    /** Puts the video on the clipboard, to paste into a chat. A computer has no share sheet. */
     fun copyVideo(s: Session): Boolean = runCatching {
         val list = listOf(files.video(s.id))
         Toolkit.getDefaultToolkit().systemClipboard.setContents(object : Transferable {
@@ -89,11 +89,6 @@ class Model(
         fun open(files: Files): Model {
             files.root.mkdirs()
             return Model(files, Store(BundledSQLiteDriver(), files.database.path))
-        }
-
-        private fun userFolder(kind: String, usual: String): File {
-            val said = runCatching { ProcessBuilder("xdg-user-dir", kind).start().inputStream.bufferedReader().readText().trim() }.getOrNull()
-            return File(said?.ifEmpty { null } ?: (System.getProperty("user.home") + "/" + usual))
         }
     }
 }

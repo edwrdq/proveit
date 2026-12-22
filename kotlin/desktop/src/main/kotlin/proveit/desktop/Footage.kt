@@ -58,7 +58,7 @@ fun Footage(still: ImageBitmap?, video: File?, playing: Boolean, done: () -> Uni
 /** ffmpeg plays it at its own speed (-re) and hands over the pictures. Ends with the video, or when cancelled. */
 private suspend fun play(video: File, show: (ImageBitmap) -> Unit) {
     val p = withContext(Dispatchers.IO) {
-        ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-i", video.path, "-c:v", "mjpeg", "-q:v", "3", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-")
+        ProcessBuilder(ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-i", video.path, "-c:v", "mjpeg", "-q:v", "3", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-")
             .redirectError(ProcessBuilder.Redirect.DISCARD).start()
     }
     // Reading cannot be interrupted, but it ends when ffmpeg does.
