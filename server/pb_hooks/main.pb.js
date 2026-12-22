@@ -161,8 +161,9 @@ routerAdd("GET", "/api/proveit/feed", (e) => {
   }
 
   const groups = p.many(app, "members", "user = {:id}", { id: me.id }, "created").map((m) => {
-    const g = p.byId(app, "groups", m.getString("group"))
+    const g = p.byId(app, "groups", m.getString("group")), room = p.room(app, g.id, now)
     return {
+      room: room && p.describeRoom(app, room, me.id, now),
       id: g.id, name: g.getString("name"), owner: g.getString("owner"), code: g.getString("code"),
       members: p.many(app, "members", "group = {:g}", { g: g.id }, "created").map((x) => x.getString("user"))
         .filter((id) => id === me.id || fine(id)).map((id) => p.person(who(id))),
@@ -357,6 +358,63 @@ routerAdd("DELETE", "/api/proveit/groups/{id}/members/{user}", (e) => {
       tx.save(fresh)
     }
   })
+  return e.noContent(204)
+})
+
+// ---- studying together ----
+
+/** Opens a room for the group and sits down in it. If there is one already, joins that. */
+routerAdd("POST", "/api/proveit/groups/{id}/room", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), b = p.body(e), group = e.request.pathValue("id"), now = Date.now()
+  if (!p.isMember(e.app, group, me.id)) throw new NotFoundError("not found")
+  const minutes = (n) => Math.min(Math.max(Math.floor(n) || 0, 1), 999)
+  let answer
+  e.app.runInTransaction((tx) => {
+    let r = p.room(tx, group, now)
+    if (!r) {
+      if (b.mode !== "timer" && b.mode !== "pomodoro") throw new BadRequestError("timer or pomodoro")
+      r = new Record(tx.findCollectionByNameOrId("rooms"))
+      r.set("group", group)
+      r.set("mode", b.mode)
+      r.set("work", minutes(b.work))
+      r.set("rest", b.mode === "timer" ? 0 : minutes(b.rest))
+      tx.save(r)
+    }
+    p.sit(tx, r, me.id, now)
+    answer = p.describeRoom(tx, r, me.id, now)
+  })
+  return e.json(200, answer)
+})
+
+/** Asked every 2 seconds while waiting, which also says that one is still there. */
+routerAdd("GET", "/api/proveit/groups/{id}/room", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e), group = e.request.pathValue("id"), now = Date.now()
+  if (!p.isMember(e.app, group, me.id)) throw new NotFoundError("not found")
+  const r = p.room(e.app, group, now)
+  if (!r) return e.json(200, { room: null })
+  if (p.one(e.app, "seats", "room = {:r} && user = {:u}", { r: r.id, u: me.id })) p.sit(e.app, r, me.id, now)
+  return e.json(200, { room: p.describeRoom(e.app, r, me.id, now) })
+})
+
+/** Anybody in the room can start it, once. */
+routerAdd("POST", "/api/proveit/groups/{id}/room/start", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), group = e.request.pathValue("id"), now = Date.now()
+  let answer
+  e.app.runInTransaction((tx) => {
+    const r = p.isMember(tx, group, me.id) && p.room(tx, group, now)
+    if (!r || !p.describeRoom(tx, r, me.id, now).here) throw new NotFoundError("not found")
+    if (!r.getInt("startsAt")) {
+      r.set("startsAt", now + p.countdown)
+      tx.save(r)
+    }
+    answer = p.describeRoom(tx, r, me.id, now)
+  })
+  return e.json(200, answer)
+})
+
+routerAdd("DELETE", "/api/proveit/groups/{id}/room", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
+  for (const s of p.many(e.app, "seats", "user = {:u} && room.group = {:g}", { u: me.id, g: e.request.pathValue("id") })) e.app.delete(s)
   return e.noContent(204)
 })
 

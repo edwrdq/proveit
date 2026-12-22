@@ -255,6 +255,57 @@ test("a backup is for its owner only, counts once, and outlives unsharing", asyn
   assert.deepEqual([await saved(), await files()], [[], 0])
 })
 
+test("studying together: everybody starts at once, and only the group knows", async () => {
+  const [lea, max, noa] = await Promise.all(["lea", "max", "noa"].map(w.person))
+  const g = (await lea.call("POST", "/groups", { name: "together" })).body, at = `/groups/${g.id}/room`
+  const code = (await lea.call("GET", "/feed")).body.groups[0].code
+  for (const who of [max, noa]) await who.call("POST", "/groups/join", { code })
+  assert.deepEqual((await max.call("GET", at)).body, { room: null })
+  assert.equal((await lea.call("POST", at, { mode: "stopwatch" })).status, 400)
+  const open = (await lea.call("POST", at, { mode: "timer", work: 50 })).body
+  assert.deepEqual([open.here, open.startsIn, open.started, open.people.map((x) => x.username)], [true, null, false, ["lea"]])
+  // The others see it before they sit down, and cannot start it from outside.
+  const seen = (await max.call("GET", "/feed")).body.groups[0].room
+  assert.deepEqual([seen.id, seen.here, seen.work], [open.id, false, 50])
+  assert.equal((await max.call("POST", at + "/start")).status, 404)
+  // A second one opening a room lands in the first.
+  assert.equal((await max.call("POST", at, { mode: "pomodoro", work: 1, rest: 1 })).body.id, open.id)
+  const go = (await max.call("POST", at + "/start")).body
+  await sleep(300)
+  await lea.call("POST", at + "/start") // too late to change anything
+  const [a, b] = await Promise.all([lea, max].map(async (who) => (await who.call("GET", at)).body.room))
+  assert.ok(go.startsIn === 5000 && Math.abs(a.startsIn - b.startsIn) < 200 && a.startsIn < 4800, JSON.stringify([go, a, b]))
+  // Strangers.
+  for (const [m, path] of [["GET", at], ["POST", at], ["POST", at + "/start"]]) assert.equal((await dan.call(m, path, m === "GET" ? undefined : { mode: "timer", work: 5 })).status, 404)
+  await dan.call("DELETE", at)
+  assert.equal((await lea.call("GET", at)).body.room.people.length, 2)
+  for (const c of ["rooms", "seats"]) {
+    const r = await w.call(dan.token, "GET", `/api/collections/${c}/records`)
+    assert.ok(r.status === 403 || r.body.items.length === 0, `${c} is open`)
+  }
+
+  // Later: time is moved by moving the start.
+  const admin = await w.admin(), row = (id) => `/api/collections/rooms/records/${id}`
+  const ago = (minutes) => w.call(admin, "PATCH", row(open.id), { startsAt: Date.now() - minutes * 60e3 })
+  await ago(20)
+  const late = (await noa.call("POST", at)).body
+  assert.ok(late.started && late.left > 29.9 * 60 && late.left <= 30 * 60)
+  await max.call("DELETE", `/groups/${g.id}/members/${max.id}`)
+  assert.deepEqual((await lea.call("GET", at)).body.room.people.map((x) => x.username), ["lea", "noa"])
+  await ago(51)
+  assert.equal((await lea.call("GET", at)).body.room, null)
+
+  // Late for a pomodoro: wait for the next block. 40 minutes into 25 / 5 is 20 before it.
+  const p = (await lea.call("POST", at, { mode: "pomodoro", work: 25, rest: 5 })).body
+  await w.call(admin, "PATCH", row(p.id), { startsAt: Date.now() - 40 * 60e3 })
+  const next = (await noa.call("POST", at)).body
+  assert.ok(next.left === null && Math.abs(next.startsIn - 20 * 60e3) < 2000)
+  // A waiting room that everybody left is gone.
+  await w.call(admin, "PATCH", row(p.id), { startsAt: 0 })
+  for (const who of [lea, noa]) await who.call("DELETE", at)
+  assert.equal((await lea.call("GET", at)).body.room, null)
+})
+
 test("a tag with a blocked word is not shown to others", async () => {
   await ann.call("POST", "/me", { showsWorking: true })
   await ann.call("PUT", "/presence", { running: 5, paused: false, tag: "Bad-Word!" })

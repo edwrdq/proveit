@@ -139,6 +139,7 @@ function unfriend(app, a, b) {
 function leave(app, group, user) {
   const m = one(app, "members", "group = {:group} && user = {:user}", { group, user })
   if (m) app.delete(m)
+  for (const s of many(app, "seats", "user = {:user} && room.group = {:group}", { user, group })) app.delete(s)
   // The same for groups: what they shared goes with them.
   for (const s of many(app, "shares", "owner = {:user} && groups ~ {:group}", { user, group })) {
     s.set("groups-", group)
@@ -146,7 +147,61 @@ function leave(app, group, user) {
   }
 }
 
+// ---- studying together ----
+
+const waitSeconds = 20 // without a word from a phone, its owner has left the waiting room
+const countdown = 5000 // long enough for every phone to hear of it
+
+/** When a room is over: the end of the timer. A pomodoro takes newcomers for 4 hours. */
+const roomEnds = (r) => r.getInt("startsAt") + (r.getString("mode") === "timer" ? r.getInt("work") * 60e3 : 4 * 3600e3)
+
+/** The group's room, or null. One that is over or that everybody left is deleted here. */
+function room(app, group, now) {
+  const r = one(app, "rooms", "group = {:group}", { group })
+  if (!r) return null
+  const started = r.getInt("startsAt") > 0
+  if (started ? now < roomEnds(r) : seats(app, r, now).length > 0) return r
+  app.delete(r)
+  return null
+}
+
+function seats(app, r, now) {
+  const started = r.getInt("startsAt") > 0
+  return many(app, "seats", "room = {:r}", { r: r.id }, "created").filter((s) => started || now - s.getInt("seen") < waitSeconds * 1000)
+}
+
+/** Sits down, or says that one is still there. */
+function sit(app, r, user, now) {
+  const s = one(app, "seats", "room = {:r} && user = {:u}", { r: r.id, u: user }) || new Record(app.findCollectionByNameOrId("seats"))
+  s.set("room", r.id)
+  s.set("user", user)
+  s.set("seen", now)
+  app.save(s)
+}
+
+/** What a phone needs to know. All times are relative, so a wrong clock does no harm. */
+function describeRoom(app, r, me, now) {
+  const start = r.getInt("startsAt"), work = r.getInt("work"), rest = r.getInt("rest"), timer = r.getString("mode") === "timer"
+  let startsIn = null, left = null
+  if (start) {
+    startsIn = start - now
+    if (startsIn < 0) {
+      if (timer) left = Math.ceil((roomEnds(r) - now) / 1000) // somebody late gets what is left
+      else { // and in a pomodoro waits for the next block of work
+        const cycle = (work + rest) * 60e3
+        startsIn = cycle - ((now - start) % cycle)
+      }
+    }
+  }
+  const people = seats(app, r, now).map((s) => s.getString("user"))
+  return {
+    id: r.id, mode: r.getString("mode"), work, rest, started: start > 0 && start <= now, startsIn, left, here: people.includes(me),
+    people: people.filter((id) => id === me || !blocked(app, me, id)).map((id) => person(byId(app, "users", id))),
+  }
+}
+
 module.exports = {
+  countdown, room, sit, describeRoom,
   s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
   visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, hasAudience, makePrivate, takeDown, dropFiles, unfriend, leave,
 }
