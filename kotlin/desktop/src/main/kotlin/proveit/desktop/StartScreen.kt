@@ -32,7 +32,13 @@ data class Choice(
     val mode: Plan.Mode = Plan.Mode.STOPWATCH, val tag: String? = null, val timer: Int = 50, val work: Int = 25, val rest: Int = 5,
     /** The screen is never filmed unless somebody picks it: it can show messages and passwords. */
     val film: Source = Source.DESK,
-)
+) {
+    val plan get() = when (mode) {
+        Plan.Mode.STOPWATCH -> Plan.stopwatch
+        Plan.Mode.TIMER -> Plan.timer(timer)
+        Plan.Mode.POMODORO -> Plan.pomodoro(work, rest)
+    }
+}
 
 /** Everything one can do on the start screen. */
 interface StartActions {
@@ -41,6 +47,7 @@ interface StartActions {
     fun renameTag(id: String, name: String)
     fun deleteTag(id: String)
     fun history()
+    fun friends()
     fun start()
 }
 
@@ -58,8 +65,10 @@ fun StartScreen(choice: Choice, tags: List<Tag>, preview: ImageBitmap?, act: Sta
             Column(Modifier.width(660.u).fillMaxHeight()) {
                 Row(Modifier.padding(top = 66.u, start = 58.u)) {
                     Wordmark(Modifier.offset((-2).u).size(270.u, 74.u))
-                    Spacer(Modifier.width(216.u))
-                    Press("history", act::history, Modifier.padding(top = 16.u)) { Words("history", 22, underline = true) }
+                    Row(Modifier.width(294.u).padding(top = 16.u), Arrangement.spacedBy(28.u, Alignment.End)) {
+                        Press("friends", act::friends) { Words("friends", 22, underline = true) }
+                        Press("history", act::history) { Words("history", 22, underline = true) }
+                    }
                 }
                 // Scrolls when there are more tags than fit. The edges of the pen circles
                 // hang out to the left, so the padding is inside.
@@ -79,14 +88,7 @@ fun StartScreen(choice: Choice, tags: List<Tag>, preview: ImageBitmap?, act: Sta
                     else Press("new tag", { editing = "" }) { Words("new", 28, underline = true) }
                 }
                 Column(Modifier.padding(top = 38.u, start = 58.u, bottom = 11.u), Arrangement.spacedBy(18.u)) {
-                    Mode("stopwatch", Plan.Mode.STOPWATCH, choice, act)
-                    Mode("timer", Plan.Mode.TIMER, choice, act) { number ->
-                        number("timer minutes", choice.timer, if (choice.timer == 1) " minute" else " minutes") { choice.copy(timer = it) }
-                    }
-                    Mode("pomodoro", Plan.Mode.POMODORO, choice, act) { number ->
-                        number("work minutes", choice.work, " / ") { choice.copy(work = it) }
-                        number("break minutes", choice.rest, "") { choice.copy(rest = it) }
-                    }
+                    Modes(choice, act::choose)
                 }
                 }
                 if (sources.size > 1) Row(Modifier.padding(start = 58.u, top = 8.u, bottom = 48.u), Arrangement.spacedBy(36.u)) {
@@ -112,22 +114,35 @@ private fun Pick(word: String, on: Boolean, shape: Int, pick: () -> Unit) = Pres
 /** Puts a number that turns into a field when it is clicked: label, value, the words after it, and what a new value changes. */
 private typealias NumberMaker = @Composable (String, Int, String, (Int) -> Choice) -> Unit
 
+/** Stopwatch, timer and pomodoro with their numbers. Also for a room. */
 @Composable
-private fun Mode(word: String, mode: Plan.Mode, choice: Choice, act: StartActions, numbers: (@Composable (NumberMaker) -> Unit)? = null) {
+fun Modes(choice: Choice, choose: (Choice) -> Unit) {
+    Mode("stopwatch", Plan.Mode.STOPWATCH, choice, choose)
+    Mode("timer", Plan.Mode.TIMER, choice, choose) { number ->
+        number("timer minutes", choice.timer, if (choice.timer == 1) " minute" else " minutes") { choice.copy(timer = it) }
+    }
+    Mode("pomodoro", Plan.Mode.POMODORO, choice, choose) { number ->
+        number("work minutes", choice.work, " / ") { choice.copy(work = it) }
+        number("break minutes", choice.rest, "") { choice.copy(rest = it) }
+    }
+}
+
+@Composable
+private fun Mode(word: String, mode: Plan.Mode, choice: Choice, choose: (Choice) -> Unit, numbers: (@Composable (NumberMaker) -> Unit)? = null) {
     val on = choice.mode == mode
     var editing by remember { mutableStateOf<String?>(null) }
     // The circle goes around the numbers too.
     Row(Modifier.height(104.u).penCircle(on, PenSize.LARGE, mode.ordinal)) {
-        Press(word, { act.choose(choice.copy(mode = mode)) }, Modifier.height(104.u), on) { Big(word, 108, 92) }
+        Press(word, { choose(choice.copy(mode = mode)) }, Modifier.height(104.u), on) { Big(word, 108, 92) }
         if (numbers != null) Row(Modifier.padding(start = 14.u).align(Alignment.CenterVertically).offset(0.u, 17.u)) {
             numbers { label, value, after, change ->
                 if (editing == label) {
                     Field(label, "", 28, digits = true) { typed ->
                         editing = null
-                        typed?.toIntOrNull()?.let { act.choose(change(it).copy(mode = mode)) }
+                        typed?.toIntOrNull()?.let { choose(change(it).copy(mode = mode)) }
                     }
                     Words(after, 28)
-                } else Press("$label, $value", { act.choose(choice.copy(mode = mode)); editing = label }) { Words("$value$after", 28) }
+                } else Press("$label, $value", { choose(choice.copy(mode = mode)); editing = label }) { Words("$value$after", 28) }
             }
         }
     }

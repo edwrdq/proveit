@@ -34,6 +34,19 @@ class Model(
         data class Finished(val session: Session) : Page
         data object History : Page
         data class Day(val day: LocalDate) : Page
+        // Between people. They lie on top of each other, and `back` takes the top one off.
+        data object Friends : Page
+        data object AddFriend : Page
+        data object NewGroup : Page
+        data object Settings : Page
+        data class Someone(val id: String) : Page
+        data class Group(val id: String) : Page
+        data class Shared(val id: String) : Page
+        data class Audience(val session: Session) : Page
+        data class Report(val user: String?, val share: String?) : Page
+        data class Together(val group: String) : Page
+        data class Waiting(val group: String) : Page
+        data object Countdown : Page
     }
 
     var page by mutableStateOf<Page>(Page.Start); private set
@@ -76,6 +89,12 @@ class Model(
     }
     fun lookAway() { desk.off(); screen.off() }
 
+    val people = People(store, files, now) { sessions }
+    private val under = ArrayDeque<Page>()
+    fun go(to: Page) { under.addLast(page); page = to }
+    fun back() { page = under.removeLastOrNull() ?: Page.Start }
+    override fun friends() = go(Page.Friends)
+
     private val keeper = Keeper(store, now)
     // Videos are made one at a time, away from the screen.
     private val maker = Executors.newSingleThreadExecutor { Thread(it, "maker").apply { isDaemon = true } }
@@ -89,6 +108,7 @@ class Model(
             is Keeper.Leftover.Interrupted -> page = Page.Leftover(left.session)
         }
         reload()
+        people.account.synced = { reload() }
         // Videos that were not done when the app was closed.
         for (s in sessions) if (files.frames(s.id).exists()) make(s.id)
     }
@@ -112,35 +132,63 @@ class Model(
         val tag = store.addTag(name, now()) ?: return
         reload()
         choose(choice.copy(tag = tag.id))
+        people.syncSoon()
     }
-    override fun renameTag(id: String, name: String) { store.renameTag(id, name, now()); reload() }
-    override fun deleteTag(id: String) { store.deleteTag(id, now()); reload() }
+    override fun renameTag(id: String, name: String) { store.renameTag(id, name, now()); reload(); people.syncSoon() }
+    override fun deleteTag(id: String) { store.deleteTag(id, now()); reload(); people.syncSoon() }
     fun tagName(s: Session): String? = store.tagName(s.tagID)
 
     // a session
 
-    override fun start() {
-        val plan = when (choice.mode) {
-            Plan.Mode.STOPWATCH -> Plan.stopwatch
-            Plan.Mode.TIMER -> Plan.timer(choice.timer)
-            Plan.Mode.POMODORO -> Plan.pomodoro(choice.work, choice.rest)
-        }
-        record(keeper.start(plan, choice.tag), -1)
-    }
+    override fun start() = begin(choice.plan)
+    private fun begin(plan: Plan) = record(keeper.start(plan, choice.tag), -1)
 
     private fun record(session: Session, slot: Int) {
         files.frames(session.id).mkdirs()
         lastSlot = slot
         refresh()
+        under.clear()
         page = Page.Recording
+        report(session)
+    }
+
+    private var reported = 0L
+    /** Tells friends, if they may know. */
+    private fun report(session: Session?) { reported = now(); val tag = session?.let(::tagName); people.later { people.account.report(session, tag) } }
+
+    // studying together
+
+    /** Opens a room or joins it. Waits for the server. */
+    fun join(group: String) {
+        people.together.join(group, choice.plan)
+        page = Page.Waiting(group)
+        under.clear(); under.addAll(listOf(Page.Start, Page.Friends, Page.Group(group)))
+        people.later { while (people.together.group == group && people.together.room != null) { Thread.sleep(2000); people.together.poll() } }
+    }
+    fun leaveRoom() = people.together.leave() // the page follows in [tick]
+
+    /** Call often while in a room. */
+    fun startTogether() {
+        val plan = people.together.due()
+        if (plan != null) return begin(plan)
+        val waiting = page is Page.Waiting || page == Page.Countdown || page is Page.Together && people.together.room != null
+        if (!waiting) return
+        if (people.together.room == null) {
+            // Left, or it is over: back to the group.
+            if (page is Page.Together) under.removeLastOrNull()
+            back()
+        } else if (people.together.startsAt != null) { if (page != Page.Countdown) { if (page is Page.Together) under.removeLastOrNull(); page = Page.Countdown } }
     }
 
     /** Call about twice a second. */
     fun tick() {
         if (screenRefused) { screenRefused = false; if (page == Page.Start) choose(choice.copy(film = Source.DESK)) }
+        startTogether()
         val session = keeper.current ?: return
         if (page != Page.Recording) return
         val t = now()
+        // The server forgets after 4 hours without a word.
+        if (t - reported > 3_600_000) report(session)
         val end = session.timerEnd
         // Every few seconds, note that we are alive.
         if ((end != null && end <= t) || t - lastSave >= 5000) {
@@ -161,13 +209,16 @@ class Model(
         face = Face(hours, minutes, tagName(session), session.isPaused, reading.onBreak)
     }
 
-    override fun pauseOrResume() { if (keeper.current?.isPaused == true) keeper.resume() else keeper.pause(); refresh() }
+    override fun pauseOrResume() { if (keeper.current?.isPaused == true) keeper.resume() else keeper.pause(); refresh(); report(keeper.current) }
     override fun end() { keeper.end()?.let(::finish) }
     override fun resize() { small = !small && page == Page.Recording }
 
     private fun finish(session: Session) {
         small = false
+        report(null)
+        people.together.leave()
         reload()
+        people.syncSoon()
         page = Page.Finished(session)
         make(session.id)
     }
@@ -185,6 +236,7 @@ class Model(
                 Film.Result.NOTHING_FILMED -> Video.None
                 Film.Result.FAILED -> Video.Failed
             }
+            if (videos[id] is Video.Ready && people.uploads.backsUp) people.send()
         }
     }
 
@@ -196,12 +248,18 @@ class Model(
     fun look(id: String) { if (videos[id] == null && files.video(id).exists()) maker.execute { videos[id] = Video.Ready(film.seconds(files.video(id))) } }
 
     /** Copies the video to the videos folder. Gives back whether it worked. */
-    fun saveVideo(s: Session): Boolean = runCatching {
-        val folder = videosFolder().apply { mkdirs() }
-        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm").format(Instant.ofEpochMilli(s.startedAt).atZone(ZoneId.systemDefault()))
-        val tag = tagName(s)?.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "-")
-        files.video(s.id).copyTo(folder.resolve(listOfNotNull("proveit", time, tag).joinToString(" ") + ".mp4"), overwrite = true)
-    }.onFailure { System.err.println("save: ${it.message}") }.isSuccess
+    fun saveVideo(s: Session): Boolean = runCatching { files.video(s.id).copyTo(videoFile(s.startedAt, tagName(s)), overwrite = true) }.onFailure { System.err.println("save: ${it.message}") }.isSuccess
+
+    /** Somebody's video, because they were asked for it. Waits for the server. */
+    fun saveVideo(share: Feed.Share) = Server.fetch(people.account.links(share.id).video, videoFile(share.startedAt.toLong(), share.by.username))
+
+    private fun videoFile(startedAt: Long, name: String?): File {
+        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm").format(Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()))
+        val safe = name?.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "-")
+        return userFolder("VIDEOS", "Videos").apply { mkdirs() }.resolve(listOfNotNull("proveit", time, safe).joinToString(" ") + ".mp4")
+    }
+    fun export() = people.account.export(userFolder("DOWNLOAD", "Downloads").apply { mkdirs() }.resolve("proveit-export.json"))
+    fun copy(text: String) { Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null) }
 
     /** Puts the video on the clipboard, to paste into a chat. Linux has no share sheet. */
     fun copyVideo(s: Session): Boolean = runCatching {
@@ -219,9 +277,11 @@ class Model(
     override fun history() { period = Period.WEEK; offset = 0; page = Page.History }
     fun backToHistory() { page = Page.History }
     fun open(day: LocalDate) { page = Page.Day(day) }
-    fun retag(s: Session, tag: String?) { store.save(s.copy(tagID = tag), now()); reload() }
+    fun retag(s: Session, tag: String?) { store.save(s.copy(tagID = tag), now()); reload(); people.syncSoon() }
     fun delete(s: Session) {
         store.deleteSession(s.id, now())
+        people.uploads.cancel(s.id)
+        people.syncSoon()
         // Behind a video that may be in the making.
         maker.execute { files.folder(s.id).deleteRecursively(); videos.remove(s.id) }
         reload()
@@ -234,9 +294,9 @@ class Model(
             return Model(files, Store(BundledSQLiteDriver(), files.database.path))
         }
 
-        private fun videosFolder(): File {
-            val said = runCatching { ProcessBuilder("xdg-user-dir", "VIDEOS").start().inputStream.bufferedReader().readText().trim() }.getOrNull()
-            return File(said?.ifEmpty { null } ?: (System.getProperty("user.home") + "/Videos"))
+        private fun userFolder(kind: String, usual: String): File {
+            val said = runCatching { ProcessBuilder("xdg-user-dir", kind).start().inputStream.bufferedReader().readText().trim() }.getOrNull()
+            return File(said?.ifEmpty { null } ?: (System.getProperty("user.home") + "/" + usual))
         }
     }
 }

@@ -128,6 +128,8 @@ interface DayActions {
     fun saveVideo(s: Session): Boolean
     fun retag(s: Session, tag: String?)
     fun delete(s: Session)
+    /** To friends and groups. null without an account. */
+    val send: ((Session) -> Unit)? get() = null
     fun back()
 }
 
@@ -163,6 +165,7 @@ private fun SessionPart(s: Session, tags: List<Tag>, files: Files, act: DayActio
                 PlayWord(video.seconds, 24) { playing = !playing }
                 Press("save video", { saved = if (act.saveVideo(s)) "saved" else "not saved" }) { Words(saved ?: "save video", 24) }
                 Press("copy the video", { shared = if (act.share(s)) "copied" else "not copied" }) { Words(shared ?: "share", 24) }
+                act.send?.let { send -> Press("friends", { send(s) }) { Words("friends", 24) } }
             }
             Model.Video.Making -> Words("making video", 24)
             Model.Video.Failed -> Words("video failed", 24)

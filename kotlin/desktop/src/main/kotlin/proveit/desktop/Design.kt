@@ -45,8 +45,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 object Palette {
-    val paper = Color(0xFFF3EDE0)
-    val ink = Color(0xFF17130F)
+    /** Words on black, and the page itself in the light. */
+    val chalk = Color(0xFFF3EDE0)
+    val night = Color(0xFF17130F)
+    /** In the dark, paper and ink change places. Set by [followTheme]. */
+    var dark by mutableStateOf(false)
+    val paper get() = if (dark) night else chalk
+    val ink get() = if (dark) chalk else night
     val red = Color(0xFFD6361F) // recording, and nothing else
 }
 
@@ -92,6 +97,10 @@ fun Words(text: String, size: Number, modifier: Modifier = Modifier, line: Numbe
         drawLine(color, Offset(0f, y), Offset(this.size.width, y), thick.toPx())
     }, maxLines = 1, softWrap = false, style = TextStyle(color, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = line.u.text(), lineHeightStyle = evenLines))
 }
+
+/** The type of [Words], for something that is typed. */
+@Composable
+fun wordStyle(size: Number) = TextStyle(Palette.ink, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = 44.u.text(), lineHeightStyle = evenLines)
 
 /** Something to press that is only its own words: no box and no shade. */
 @Composable
@@ -208,5 +217,5 @@ fun Field(label: String, start: String, size: Number, modifier: Modifier = Modif
                 }
             },
         singleLine = true, cursorBrush = SolidColor(Palette.ink),
-        textStyle = TextStyle(Palette.ink, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = 44.u.text(), lineHeightStyle = evenLines)) }
+        textStyle = wordStyle(size)) }
 }

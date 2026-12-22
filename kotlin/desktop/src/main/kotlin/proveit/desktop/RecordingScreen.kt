@@ -31,16 +31,16 @@ fun RecordingScreen(face: Face, act: RecordingActions) = BoxWithConstraints(Modi
         // Ten hours and more need smaller digits.
         val part = if (face.hours.length > 1) 0.76f else 1f
         Row(Modifier.align(Alignment.TopCenter).padding(top = 62.u).height(560.u), Arrangement.spacedBy((34 * part).u), Alignment.CenterVertically) {
-            Big(face.hours, 740 * part, 560 * part, color = Palette.paper, spacing = -0.02)
+            Big(face.hours, 740 * part, 560 * part, color = Palette.chalk, spacing = -0.02)
             RecordingDot(!face.paused, Modifier.size((140 * part).u))
-            Big(face.minutes, 740 * part, 560 * part, color = Palette.paper, spacing = -0.02)
+            Big(face.minutes, 740 * part, 560 * part, color = Palette.chalk, spacing = -0.02)
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 56.u, end = 56.u, bottom = 36.u).height(64.u), Arrangement.SpaceBetween) {
-            Box(Modifier.weight(1f, fill = false)) { Big(if (face.onBreak) "break" else face.tag.orEmpty(), 64, 64, color = Palette.paper) }
-            Press("shrink", act::resize) { Big("shrink", 64, 64, color = Palette.paper) }
+            Box(Modifier.weight(1f, fill = false)) { Big(if (face.onBreak) "break" else face.tag.orEmpty(), 64, 64, color = Palette.chalk) }
+            Press("shrink", act::resize) { Big("shrink", 64, 64, color = Palette.chalk) }
             val pause = if (face.paused) "resume" else "pause"
-            Press(pause, act::pauseOrResume) { Big(pause, 64, 64, color = Palette.paper) }
-            HoldToEnd(act::end) { Big(it, 64, 64, color = Palette.paper) }
+            Press(pause, act::pauseOrResume) { Big(pause, 64, 64, color = Palette.chalk) }
+            HoldToEnd(act::end) { Big(it, 64, 64, color = Palette.chalk) }
         }
     }
 }
@@ -53,15 +53,15 @@ fun CornerTimer(face: Face, act: RecordingActions) = BoxWithConstraints(Modifier
         Row(Modifier.fillMaxSize().padding(start = 22.u, end = 26.u), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Press("${face.hours} hours ${face.minutes} minutes, make it big again", act::resize) {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.u), verticalAlignment = Alignment.CenterVertically) {
-                    Big(face.hours, size, 128, color = Palette.paper, spacing = -0.02)
+                    Big(face.hours, size, 128, color = Palette.chalk, spacing = -0.02)
                     RecordingDot(!face.paused, Modifier.size(26.u))
-                    Big(face.minutes, size, 128, color = Palette.paper, spacing = -0.02)
+                    Big(face.minutes, size, 128, color = Palette.chalk, spacing = -0.02)
                 }
             }
             Column {
                 val pause = if (face.paused) "resume" else "pause"
-                Press(pause, act::pauseOrResume, Modifier.width(82.u)) { Words(pause, 22, color = Palette.paper) }
-                HoldToEnd(act::end) { Words(it, 22, color = Palette.paper) }
+                Press(pause, act::pauseOrResume, Modifier.width(82.u)) { Words(pause, 22, color = Palette.chalk) }
+                HoldToEnd(act::end) { Words(it, 22, color = Palette.chalk) }
             }
         }
     }

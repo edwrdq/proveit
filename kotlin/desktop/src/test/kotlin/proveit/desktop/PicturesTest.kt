@@ -22,6 +22,7 @@ private object Nothing : StartActions, RecordingActions, FinishedActions {
     override fun renameTag(id: String, name: String) {}
     override fun deleteTag(id: String) {}
     override fun history() {}
+    override fun friends() {}
     override fun start() {}
     override fun pauseOrResume() {}
     override fun end() {}

@@ -17,6 +17,8 @@ interface FinishedActions {
     fun play()
     val shareWord get() = "share"
     val saveWord get() = "save video"
+    /** To friends and groups. null without an account. */
+    val send: (() -> Unit)? get() = null
 }
 
 /** Reference: design/screens/desktop-finished.png. [note] stands where the video's length goes while there is none. */
@@ -25,7 +27,7 @@ fun FinishedScreen(length: Double, tag: String?, video: Int?, note: String?, act
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.paper)) {
         CompositionLocalProvider(LocalUnit provides minOf(maxWidth / 1200, maxHeight / 760)) {
             // The words keep their 240 at the bottom, and the footage gets the rest.
-            Box(Modifier.fillMaxSize().padding(top = 40.u, bottom = 240.u).background(Palette.ink)) {
+            Box(Modifier.fillMaxSize().padding(top = 40.u, bottom = 240.u).background(Palette.night)) {
                 footage(Modifier.fillMaxSize())
                 Signature(Modifier.align(Alignment.BottomEnd).padding(end = 44.u, bottom = 158.u).size(145.u, 74.u))
             }
@@ -44,7 +46,10 @@ fun FinishedScreen(length: Double, tag: String?, video: Int?, note: String?, act
                         Press("done", act::done) { Words("done", 24) }
                     }
                     if (video != null) {
-                        PlayWord(video, 24, act::play)
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            PlayWord(video, 24, act::play)
+                            act.send?.let { Press("friends", it) { Words("friends", 24) } }
+                        }
                     }
                 }
             }

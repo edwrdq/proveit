@@ -15,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** [status] is 0 without a connection. */
@@ -65,6 +66,32 @@ class Server(val address: String, val token: String? = null) {
     companion object {
         private val JSON = "application/json".toMediaType()
         internal val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+
+        // Videos take as long as they take, as long as something moves.
+        private val slow = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+
+        /** Sends a file straight to storage, with a link that the server made. */
+        internal fun put(url: String, headers: Map<String, String>, file: java.io.File) {
+            val type = headers["Content-Type"]?.toMediaType()
+            storage(Request.Builder().url(url).put(file.asRequestBody(type)).build()) {}
+        }
+
+        /** Reads a small file from storage. */
+        fun fetch(url: String): ByteArray = storage(Request.Builder().url(url).build()) { it.bytes() }
+
+        /** Fetches a file from storage. It is only in its place once it is whole. */
+        fun fetch(url: String, to: java.io.File) {
+            to.absoluteFile.parentFile.mkdirs()
+            val draft = java.io.File(to.path + ".part")
+            try {
+                storage(Request.Builder().url(url).build()) { body -> draft.outputStream().use { body.byteStream().copyTo(it) } }
+                java.nio.file.Files.move(draft.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally { draft.delete() }
+        }
+
+        private fun <T> storage(request: Request, read: (okhttp3.ResponseBody) -> T): T = try {
+            slow.newCall(request).execute().use { if (!it.isSuccessful) throw ServerError(0, "did not work"); read(it.body) }
+        } catch (e: IOException) { throw ServerError(0, "no connection") }
 
         fun notOurs() = ServerError(0, "not a proveit server")
         internal fun parse(text: String): JsonObject = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse { throw notOurs() }

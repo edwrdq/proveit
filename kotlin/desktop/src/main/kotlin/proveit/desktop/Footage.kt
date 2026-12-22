@@ -46,7 +46,7 @@ fun Footage(still: ImageBitmap?, video: File?, playing: Boolean, done: () -> Uni
         play(video) { frame = it }
         end()
     }
-    Box(modifier.background(if (frame != null) Color.Black else Palette.ink).clipToBounds()) {
+    Box(modifier.background(if (frame != null) Color.Black else if (still != null) Palette.night else Palette.ink).clipToBounds()) {
         // A playing video is shown whole. The still fills its place.
         val shown = frame
         if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
