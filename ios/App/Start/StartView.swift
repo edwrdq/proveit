@@ -32,6 +32,9 @@ struct StartView: View {
                     Wordmark(drawing: .full, height: 58 * u)
                     Spacer()
                     LinkWord("history", size: 20) { model.path.append(.history) }
+                        .overlay(alignment: .topTrailing) {
+                            LinkWord("friends", size: 20) { model.path.append(.friends) }.fixedSize().offset(y: 40 * u)
+                        }
                 }
                 .padding(.horizontal, 26 * u)
                 .padding(.bottom, 8 * u)

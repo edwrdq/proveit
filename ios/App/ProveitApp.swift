@@ -4,6 +4,7 @@ import SwiftUI
 // protocol supplies the real main; we only describe what the window contains.
 @main
 struct ProveitApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel.launch()
     @Environment(\.scenePhase) private var phase
 
@@ -11,6 +12,8 @@ struct ProveitApp: App {
         WindowGroup {
             RootView()
                 .environment(model) // every view below can ask for it
+                .onOpenURL { model.opened($0) }
+                .task { await model.refreshPeople() }
                 .onChange(of: phase) { _, new in model.phaseChanged(new) }
         }
     }
@@ -27,6 +30,9 @@ struct RootView: View {
             screen($model.path)
         }
         .fullScreenCover(item: $model.sharing) { ShareView(session: $0) }
+        .fullScreenCover(isPresented: $model.showsNews) {
+            NewsView(nudges: model.news.nudges, kudos: model.news.kudos) { model.showsNews = false }
+        }
     }
 
     @ViewBuilder // lets a function return different views from a switch
@@ -52,8 +58,9 @@ struct RootView: View {
 
 /// Pages reached from the start screen, with the normal swipe to go back.
 enum Page: Hashable {
-    case look, history
-    case day(String)
+    case look, history, friends, addFriend, newGroup, settings
+    case day(String), person(String), group(String), share(String)
+    case report(user: String?, share: String?)
 }
 
 struct PageView: View {
@@ -63,6 +70,14 @@ struct PageView: View {
         case .look: LookView()
         case .history: HistoryView(period: Demo.period)
         case .day(let day): DayView(day: day)
+        case .friends: FriendsView()
+        case .addFriend: AddFriendView()
+        case .newGroup: NewGroupView()
+        case .settings: SettingsView()
+        case .person(let id): PersonView(id: id)
+        case .group(let id): GroupView(id: id)
+        case .share(let id): SharedView(id: id)
+        case .report(let user, let share): ReportView(user: user, share: share)
         }
     }
 }

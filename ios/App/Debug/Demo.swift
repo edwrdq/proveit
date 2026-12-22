@@ -46,7 +46,7 @@ struct Demo {
         for (day, minutes) in [(0, 125.0), (1, 50), (3, 190), (4, 75), (6, 84)] { last = add(day + shift, minutes, "chem") }
         for day in stride(from: -40, to: -8, by: 1) where day % 3 != 0 { _ = add(day, Double(30 + (day * day) % 170), "essay") }
 
-        let model = AppModel(files: files, store: store)
+        let model = AppModel(files: files, store: store, demo: true)
         model.choose { $0.tagID = ids["chem"] }
         switch name {
         case "recording", "dimmed": model.show(.recording, face: .init(hours: "1", minutes: "24"))
@@ -57,9 +57,42 @@ struct Demo {
         case "history", "month", "all": model.path = [.history]
         case "day": model.path = [.history, .day(last!.day)]
         case "look": model.path = [.look]
+        case "signin": model.path = [.friends]
+        case "friends", "person", "group", "shared", "me", "add", "audience", "news": people(model, last!)
         default: break
         }
         return model
+    }
+
+    private func people(_ model: AppModel, _ mine: Session) {
+        let ann = Person(id: "ann", username: "ann"), ben = Person(id: "ben", username: "ben")
+        let cat = Person(id: "cat", username: "cat"), me = Person(id: "me", username: "eddy")
+        func share(_ id: String, _ by: Person, _ minutes: Double, _ tag: String, _ kudos: Bool = false) -> Feed.Share {
+            Feed.Share(id: id, by: by, session: by == me ? mine.id : nil, startedAt: 0, day: mine.day, length: minutes * 60, tag: tag,
+                       ready: true, kudos: 2, gaveKudos: kudos, friends: [], groups: ["g"])
+        }
+        var feed = Feed()
+        feed.friends = [ann, ben, cat]
+        feed.asking = [Person(id: "dan", username: "dan")]
+        feed.groups = [.init(id: "g", name: "library", owner: "me", code: "k7mq2xwa", members: [me, ann, cat])]
+        feed.working = [.init(by: ann, tag: "chem", paused: false, running: 5040), .init(by: cat, tag: "", paused: true, running: 1500)]
+        feed.shares = [share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")]
+        feed.mine = [share("s4", me, 84, "chem")]
+        for s in feed.shares + feed.mine {
+            model.account.stills.setObject(UIImage(contentsOfFile: images.appending(path: "clip.png").path)!, forKey: s.id as NSString)
+        }
+        model.account.pretend(Me(id: "me", username: "eddy", email: "eddy@example.com", code: "p4xk9rtm", showsWorking: name == "me",
+                                 refusesNudges: false, usedBytes: 42e6, totalBytes: 500e6, blocked: []), feed)
+        switch name {
+        case "person": model.path = [.friends, .person("ben")]
+        case "group": model.path = [.friends, .group("g")]
+        case "shared": model.path = [.friends, .share("s1")]
+        case "me": model.path = [.friends, .settings]
+        case "add": model.path = [.friends, .addFriend]
+        case "news": model.pretendNews()
+        case "audience": model.show(.finished(mine)); model.sharing = mine
+        default: model.path = [.friends]
+        }
     }
 
     private func fake(_ s: Session, _ files: Files) {

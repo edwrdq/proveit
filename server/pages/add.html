@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>proveit</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+<h1>add me</h1>
+<p>the code</p>
+<p class="code" id="code"></p>
+<p><a class="go" id="go">open proveit</a></p>
+<script>
+const code = (location.pathname.split('/')[2] || '').replace(/[^a-z0-9]/g, '')
+document.getElementById('code').textContent = code
+document.getElementById('go').href = 'proveit://add/' + code
+</script>
+</main>
+</html>

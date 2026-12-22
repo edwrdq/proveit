@@ -1,0 +1,10 @@
+@font-face { font-family: Big; src: url(/big.ttf) }
+@font-face { font-family: Words; src: url(/words.ttf) }
+body { margin: 0; padding: 44px 26px 80px; background: #F3EDE0; color: #17130F; font: 20px/1.45 Words, sans-serif }
+main { max-width: 620px }
+h1, h2 { font-family: Big, sans-serif; font-weight: normal; letter-spacing: -.015em }
+h1 { font-size: 80px; line-height: .8; margin: 0 0 32px }
+h2 { font-size: 38px; line-height: 1; margin: 40px 0 8px }
+a { color: inherit; text-underline-offset: 4px }
+.code { font: 80px/1 Big, sans-serif }
+.go { display: inline-block; background: #17130F; color: #F3EDE0; padding: 16px 30px; text-decoration: none }

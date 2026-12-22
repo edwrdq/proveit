@@ -10,6 +10,7 @@ struct ShareView: View {
     @State private var card: CGImage?
     @State private var working = false
     @State private var sheet: SharedFile?
+    @State private var choosing = false
 
     struct SharedFile: Identifiable { let url: URL; var id: URL { url } }
 
@@ -18,6 +19,9 @@ struct ShareView: View {
             let f = Frame390(proxy), u = f.unit
             VStack(alignment: .leading, spacing: 14 * u) {
                 HStack {
+                    if model.account.isSignedIn, model.maker.state(session.id) == .ready {
+                        LinkWord(audience, size: 22 * u) { choosing = true }
+                    }
                     Spacer()
                     LinkWord("back", size: 22 * u) { model.sharing = nil }
                 }
@@ -57,7 +61,14 @@ struct ShareView: View {
             let design = design, still = model.files.still(session.id)
             card = await Task.detached { design.image(footage: Film.thumbnail(still, longest: 1920)) }.value
         }
+        .fullScreenCover(isPresented: $choosing) { AudienceView(session: session) }
         .sheet(item: $sheet) { ActivitySheet(file: $0.url).presentationDetents([.medium, .large]) }
+    }
+
+    /// `to friends`, or what became of it.
+    private var audience: String {
+        if let job = model.uploader.job(session.id) { return job.error ?? "sending" }
+        return model.account.feed.mine.contains { $0.session == session.id } ? "shared" : "to friends"
     }
 
     private var design: ShareCard { ShareCard(length: session.length, tag: model.tagName(session), shape: shape) }

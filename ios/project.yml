@@ -56,6 +56,13 @@ targets:
           - SofiaSans-Medium.ttf
           - SofiaSans-Bold.ttf
         NSSupportsLiveActivities: true
+        # The server the app uses unless somebody enters another. Empty: it asks.
+        ProveitServer: ""
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.edwrdq.proveit
+            CFBundleURLSchemes: [proveit]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true # for a server at home, without https
         NSCameraUsageDescription: Films you while you work, one picture every 5 seconds. Everything stays on this phone unless you share it.
         NSPhotoLibraryAddUsageDescription: Saves your timelapse to Photos.
   LiveActivity:

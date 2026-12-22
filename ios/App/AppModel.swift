@@ -1,4 +1,5 @@
 import AVFoundation
+import Photos
 import ProveitCore
 import SwiftUI
 import UserNotifications
@@ -36,6 +37,8 @@ final class AppModel {
     let store: Store
     let camera = Camera()
     let maker: Maker
+    let account: Account
+    let uploader: Uploader
     // Not part of what screens observe.
     @ObservationIgnored private let keeper: Keeper
     @ObservationIgnored private var ticker: Timer?
@@ -60,14 +63,18 @@ final class AppModel {
         }
     }
 
-    init(files: Files, store: Store) {
+    init(files: Files, store: Store, demo: Bool = false) {
         self.files = files
         self.store = store
         keeper = Keeper(store: store)
         maker = Maker(files: files)
+        account = Account(store: store, demo: demo)
+        uploader = Uploader(account: account, files: files, store: store)
         if let saved = try? store.note("choice"), let choice = try? JSONDecoder().decode(Choice.self, from: Data(saved.utf8)) {
             self.choice = choice
         }
+        answeredWorking = (try? store.note("answeredWorking")) == "yes"
+        account.changed = { [weak self] in self?.reload() }
         reload()
     }
 
@@ -124,11 +131,13 @@ final class AppModel {
     func renameTag(_ id: String, to name: String) {
         attempt { try store.renameTag(id, to: name, now: .now) }
         reload()
+        syncSoon()
     }
 
     func deleteTag(_ id: String) {
         attempt { try store.deleteTag(id, now: .now) }
         reload()
+        syncSoon()
     }
 
     func tagName(_ session: Session) -> String? { attempt { try store.tagName(session.tagID) } ?? nil }
@@ -224,6 +233,8 @@ final class AppModel {
         camera.stop()
         Activities.end()
         cancelNotification()
+        account.report(nil, tag: nil)
+        syncSoon()
         Diagnostics.note("""
             end \(session.id) counted \(Int(session.length))s \
             ran \(Int(session.running(at: session.endedAt!)))s frames \(files.frameList(session.id).count)
@@ -268,6 +279,7 @@ final class AppModel {
     }
 
     func phaseChanged(_ phase: ScenePhase) {
+        if phase == .active { Task { await refreshPeople() } }
         guard stage == .recording, let session = keeper.current else { return }
         Diagnostics.note("app \(phase)")
         switch phase {
@@ -286,6 +298,7 @@ final class AppModel {
     private func syncActivity() {
         guard let session = keeper.current else { return }
         Activities.show(session, tag: tagName(session))
+        account.report(session, tag: tagName(session))
     }
 
     private func notify(at end: Date, tag: String?) {
@@ -310,12 +323,82 @@ final class AppModel {
         changed.tagID = tagID
         attempt { try store.save(changed, now: .now) }
         reload()
+        syncSoon()
     }
 
     func delete(_ session: Session) {
         attempt { try store.deleteSession(session.id, now: .now) }
         files.delete(session.id)
+        uploader.cancel(session.id)
         reload()
+        syncSoon()
+    }
+
+    // MARK: people
+
+    /// Changes go to the server a moment later, when there is one.
+    private func syncSoon() { Task { await account.sync() } }
+
+    func refreshPeople() async {
+        guard account.isSignedIn else { return }
+        await account.sync()
+        try? await account.loadFeed()
+        await uploader.resume()
+        // Not over a running session: that is what the nudge was about.
+        guard stage == .home, !showsNews else { return }
+        let feed = account.feed
+        guard !feed.nudges.isEmpty || !feed.kudos.isEmpty else { return }
+        func names(_ people: [Person]) -> [String] { NSOrderedSet(array: people.map(\.username)).array as! [String] }
+        news = (names(feed.nudges.map(\.from)), names(feed.kudos.map(\.from)))
+        showsNews = true
+        let ids = feed.nudges.map(\.id) + feed.kudos.map(\.id)
+        try? await account.act("POST", "/seen", ["ids": .strings(ids)])
+    }
+
+    private(set) var news: (nudges: [String], kudos: [String]) = ([], [])
+    var showsNews = false
+
+    func signedIn() { Task { await refreshPeople() } }
+
+    /// Asked when the first friend is there, and never again after an answer.
+    var askAboutWorking: Bool { !answeredWorking && account.me?.showsWorking == false }
+    private var answeredWorking = false
+
+    func showWorking(_ on: Bool) async throws {
+        try await account.change(["showsWorking": .bool(on)])
+        answeredWorking = true
+        attempt { try store.setNote("answeredWorking", "yes") }
+        if on, let session = keeper.current { account.report(session, tag: tagName(session)) }
+    }
+
+    /// proveit://add/CODE and proveit://join/CODE, from the page behind a link.
+    func opened(_ url: URL) {
+        guard url.scheme == "proveit", let kind = url.host(), stage == .home else { return }
+        code = url.lastPathComponent
+        guard account.isSignedIn else { path = [.friends]; return }
+        path = [.friends, kind == "join" ? .newGroup : .addFriend]
+    }
+
+    @ObservationIgnored private var code = ""
+    var hasCode: Bool { !code.isEmpty }
+    /// The code from a link, once.
+    func takeCode() -> String {
+        defer { Task { code = "" } }
+        return code
+    }
+
+    func link(_ path: String) -> URL? { account.address?.appending(path: path) }
+    func open(_ page: String) { if let url = link(page) { UIApplication.shared.open(url) } }
+
+    /// Saves somebody's video, because they asked for it. Says how it went.
+    func saveToPhotos(_ remote: URL) async throws -> String {
+        guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { return "allow photos in settings" }
+        let (loaded, _) = try await URLSession.shared.download(from: remote)
+        let file = URL.temporaryDirectory.appending(path: "\(newID()).mp4")
+        try FileManager.default.moveItem(at: loaded, to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await PHPhotoLibrary.shared().performChanges { _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
+        return "saved"
     }
 
     /// Frames per session are known from the video itself, since the frames are gone.
@@ -328,6 +411,7 @@ final class AppModel {
     func share(_ session: Session) { sharing = session }
 
     #if DEBUG
+    func pretendNews() { news = (["ann"], ["ben", "cat"]); showsNews = true }
     func show(_ stage: Stage, face: Face = Face()) {
         self.stage = stage
         self.face = face
