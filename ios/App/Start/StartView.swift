@@ -50,6 +50,7 @@ struct StartView: View {
                     .position(x: f.size.width / 2, y: f.size.height - 254 * u + 230 * u)
 
                 LinkWord("remind", size: 20) { model.path.append(.remind) }
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge) // longer, it would run into the circle
                     .padding(.leading, 26 * u)
                     .frame(width: f.size.width, height: f.size.height - 226 * u, alignment: .bottomLeading)
 
