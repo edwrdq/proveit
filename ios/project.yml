@@ -102,6 +102,7 @@ targets:
         includes:
           - AppModel.swift
           - Page.swift
+          - WebRTC-LICENSE.txt
           - Platform.swift
           - Debug/Demo.swift
           - Design/*.swift

@@ -4,7 +4,7 @@ A free, open-source iPhone app that records a study or work session as a timelap
 
 One complete app, backend included. No MVP split, no placeholder screens, no "coming soon".
 
-Native Swift and SwiftUI, iOS 17 and up. No web views, no cross-platform UI framework. Session logic lives in a Swift package with no UI code. The apps for Android, Linux and Windows are in `kotlin/`, on the same backend: see `kotlin/README.md`.
+Native Swift and SwiftUI, iOS 17 and up. The Mac app (macOS 14 and up) is in `ios/Mac` and takes its model, sync and small parts from `ios/App`. No web views, no cross-platform UI framework. Session logic lives in a Swift package with no UI code. The apps for Android, Linux and Windows are in `kotlin/`, on the same backend: see `kotlin/README.md`.
 
 `PROGRESS.md` says what is done, what is next and what is untested. Keep it current. The steps and their STOP points are copied at the end of this file.
 
@@ -50,7 +50,7 @@ While away, a Live Activity shows the running time on the lock screen and in the
 
 ## Design
 
-`design/screens/` has the approved screens as PNG and HTML. Copy the HTML's values, not the HTML. Drawings, tags and times in them are placeholders. The desktop ones are for Linux and Windows.
+`design/screens/` has the approved screens as PNG and HTML. Copy the HTML's values, not the HTML. Drawings, tags and times in them are placeholders. The desktop ones are for Mac, Linux and Windows.
 
 - Colours: paper `#F3EDE0`, ink `#17130F`, red `#D6361F`, black behind a running session. Nothing else except the user's footage. Dark mode follows the system: paper and ink change places, red stays. Share cards are always on paper.
 - Type: Sofia Sans Extra Condensed 800 for big words and numbers, Sofia Sans 500 and 700 for the rest. Bundle the fonts and their licence.

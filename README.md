@@ -8,7 +8,7 @@ A free, open-source iPhone app that records a study or work session as a timelap
 - Everything stays on the phone unless you share that session. No ads, no tracking.
 - With an account, sessions sync between devices and can be shared with friends and groups. The app works fully without one.
 
-Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet. There are also apps for Linux, Windows and Android in Kotlin, on the same server.
+Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet. There is a Mac app too (macOS 14 and up), and apps for Linux, Windows and Android in Kotlin, all on the same server.
 
 ## What is where
 
@@ -16,6 +16,7 @@ Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet. There are als
 |---|---|
 | `ios/ProveitCore` | sessions, storage and sync, without any UI |
 | `ios/App`, `ios/LiveActivity` | the app and its Live Activity |
+| `ios/Mac` | the windows and the camera of the Mac app. The rest it takes from `ios/App` |
 | `kotlin` | the apps for Linux, Windows and Android: [how to build them](kotlin/README.md) |
 | `server` | the backend: [how to host it, and how other apps can use it](server/README.md) |
 | `design` | the approved screens and the drawn shapes |
@@ -26,9 +27,11 @@ Needs Xcode 26.
 
     brew install xcodegen
     xcodegen --spec ios/project.yml
-    open ios/proveit.xcodeproj
+    open ios/proveit.xcodeproj    # scheme proveit for the iPhone, proveitMac for the Mac
 
 Set `ProveitServer` in `ios/project.yml` to your server's address, or leave it empty and the app asks.
+
+GitHub Actions builds the Mac app as well: open the newest [mac run](../../actions/workflows/mac.yml) and take `proveit-mac`. It is not signed by a paid Apple account, so macOS blocks it the first time. To open it anyway: System Settings > Privacy & Security > Open Anyway.
 
 ## Put it on your iPhone from Linux
 
