@@ -18,13 +18,13 @@ import androidx.compose.ui.layout.ContentScale
 import proveit.Plan
 import proveit.Tag
 
-enum class Film { DESK, SCREEN }
+enum class Source { DESK, SCREEN }
 
 /** What is picked on the start screen. Remembered for next time. */
 data class Choice(
     val mode: Plan.Mode = Plan.Mode.STOPWATCH, val tag: String? = null, val timer: Int = 50, val work: Int = 25, val rest: Int = 5,
     /** The screen is never filmed unless somebody picks it: it can show messages and passwords. */
-    val film: Film = Film.DESK,
+    val film: Source = Source.DESK,
 )
 
 /** Everything one can do on the start screen. */
@@ -68,8 +68,8 @@ fun StartScreen(choice: Choice, tags: List<Tag>, preview: ImageBitmap?, act: Sta
                 }
                 Row(Modifier.padding(start = 58.u, top = 8.u, bottom = 48.u), Arrangement.spacedBy(36.u)) {
                     Words("film", 28)
-                    Pick("my desk", choice.film == Film.DESK, 1) { act.choose(choice.copy(film = Film.DESK)) }
-                    Pick("my screen", choice.film == Film.SCREEN, 2) { act.choose(choice.copy(film = Film.SCREEN)) }
+                    Pick("my desk", choice.film == Source.DESK, 1) { act.choose(choice.copy(film = Source.DESK)) }
+                    Pick("my screen", choice.film == Source.SCREEN, 2) { act.choose(choice.copy(film = Source.SCREEN)) }
                 }
             }
             // The picture gets whatever width the words leave.
@@ -86,16 +86,13 @@ fun StartScreen(choice: Choice, tags: List<Tag>, preview: ImageBitmap?, act: Sta
 @Composable
 private fun Pick(word: String, on: Boolean, shape: Int, pick: () -> Unit) = Press(word, pick, Modifier.penCircle(on, PenSize.SMALL, shape), on) { Words(word, 28) }
 
-/** A browser puts this type a little higher in its line than Compose does. */
-private const val MODE_UP = -19
-
 @Composable
 private fun Mode(word: String, numbers: String?, mode: Plan.Mode, choice: Choice, act: StartActions) {
     val on = choice.mode == mode
     // The circle goes around the numbers too.
     Row(Modifier.height(104.u).penCircle(on, PenSize.LARGE, mode.ordinal)) {
     Press(word, { act.choose(choice.copy(mode = mode)) }, Modifier.height(104.u), on) {
-        Big(word, 108, 92, Modifier.offset(0.u, MODE_UP.u))
+        Big(word, 108, 92, Modifier)
     }
     if (numbers != null) Press("change $numbers", { act.changeNumbers(mode) }, Modifier.padding(start = 14.u).align(Alignment.CenterVertically).offset(0.u, 17.u)) { Words(numbers, 28) }
 }

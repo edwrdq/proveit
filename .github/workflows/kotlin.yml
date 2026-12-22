@@ -12,4 +12,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: cd kotlin && ./gradlew :core:test --console=plain
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+      - run: cd kotlin && ./gradlew :core:test :desktop:test --console=plain

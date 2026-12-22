@@ -28,6 +28,7 @@ import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -57,9 +58,13 @@ private val evenLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHe
 
 /** The big condensed type, for words and numbers. */
 @Composable
-fun Big(text: String, size: Number, line: Number, modifier: Modifier = Modifier, color: Color = Palette.ink) =
-    BasicText(text, modifier, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = extraCondensed,
-        letterSpacing = (-0.01).em, lineHeight = line.u.text(), lineHeightStyle = evenLines))
+fun Big(text: String, size: Number, line: Number, modifier: Modifier = Modifier, color: Color = Palette.ink, spacing: Double = -0.01) {
+    // The letters are 1.2 times their size high. In a line lower than that, Compose
+    // lets them hang out below, where a browser, and so the design, centres them.
+    val up = maxOf(0f, 1.2f * size.toFloat() - line.toFloat()) / 2
+    BasicText(text, modifier.offset(0.u, -up.u), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = extraCondensed,
+        letterSpacing = spacing.em, lineHeight = line.u.text(), lineHeightStyle = evenLines))
+}
 
 /** Everything that is not big. */
 @Composable
@@ -120,7 +125,9 @@ fun Modifier.penCircle(shown: Boolean, size: PenSize, shape: Int, color: Color =
     }
 }
 
-private val wordmark: List<Path> by lazy { Regex(" d=\"([^\"]+)\"").findAll(resource("wordmark-full.svg")).map { svg(it.groupValues[1]) }.toList() }
+private fun strokes(file: String) = Regex(" d=\"([^\"]+)\"").findAll(resource(file)).map { svg(it.groupValues[1]) }.toList()
+private val wordmark: List<Path> by lazy { strokes("wordmark-full.svg") }
+private val shortWordmark: List<Path> by lazy { strokes("wordmark.svg") }
 private var written = false // once per launch
 
 /** The handwritten wordmark. It writes itself stroke by stroke, and the red dot comes last. */
@@ -138,4 +145,25 @@ fun Wordmark(modifier: Modifier = Modifier, color: Color = Palette.ink) {
         wordmark.forEachIndexed { i, path -> pen(path, (time.value - i).coerceIn(0f, 1f), color, 17f) }
         if (time.value >= strokes + 1f) drawCircle(Palette.red, 20f, Offset(1384f, 272f))
     }
+}
+
+/** Only the name, as a signature on footage. */
+@Composable
+fun Signature(modifier: Modifier = Modifier, color: Color = Color.White) = Canvas(modifier.semantics { contentDescription = "proveit" }) {
+    val scale = size.height / 384f
+    drawContext.transform.scale(scale, scale, Offset.Zero)
+    drawContext.transform.translate(-40f, -36f)
+    for (path in shortWordmark) pen(path, 1f, color, 17f)
+}
+
+/** Blinks every 1.6 seconds: on for the first 55%, then off, with no fade. Paused means solid. */
+@Composable
+fun RecordingDot(blinks: Boolean, modifier: Modifier = Modifier) {
+    val still = LocalStill.current
+    var on by remember { mutableStateOf(true) }
+    LaunchedEffect(blinks, still) {
+        on = true
+        while (blinks && !still) { delay(880); on = false; delay(720); on = true }
+    }
+    Canvas(modifier) { if (on) drawCircle(Palette.red) }
 }
