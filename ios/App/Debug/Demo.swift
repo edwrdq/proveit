@@ -71,7 +71,7 @@ struct Demo {
             model.remind { $0 = Reminder(weekdays: [2, 3, 4, 5, 6]) }
             model.path = [.remind]
         case "signin": model.path = [.friends]
-        case "friends", "person", "group", "shared", "me", "add", "audience", "news": people(model, last!)
+        case "friends", "person", "group", "shared", "me", "add", "audience", "news", "joining", "together", "room", "countdown": people(model, last!)
         default: break
         }
         return model
@@ -99,6 +99,14 @@ struct Demo {
         switch name {
         case "person": model.path = [.friends, .person("ben")]
         case "group": model.path = [.friends, .group("g")]
+        case "joining", "room", "countdown":
+            let room = Room(id: "r", mode: .timer, work: 50, rest: 0, started: false, startsIn: nil, left: nil, here: name != "joining", people: name == "joining" ? [ann] : [me, ann, cat])
+            feed.groups[0].room = room
+            model.account.pretend(model.account.me, feed)
+            if name != "joining" { model.together.pretend(room) }
+            if name == "countdown" { model.countDown(true) }
+            model.path = [.friends, .group("g")] + (name == "room" ? [.room("g")] : [])
+        case "together": model.path = [.friends, .group("g"), .together("g")]
         case "shared": model.path = [.friends, .share("s1")]
         case "me": model.path = [.friends, .settings]
         case "add": model.path = [.friends, .addFriend]

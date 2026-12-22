@@ -79,6 +79,7 @@ struct GroupView: View {
                                 }
                             }
                         }
+                        if editing == nil { TogetherLine(group: group, unit: u, width: width) }
                         VStack(alignment: .leading, spacing: 0) {
                             Text("code").font(.words(22 * u))
                             Text(group.code).font(.big(56 * u)).textSelection(.enabled)

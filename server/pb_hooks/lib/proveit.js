@@ -152,7 +152,7 @@ function leave(app, group, user) {
 const waitSeconds = 20 // without a word from a phone, its owner has left the waiting room
 const countdown = 5000 // long enough for every phone to hear of it
 
-/** When a room is over: the end of the timer. A pomodoro takes newcomers for 4 hours. */
+/** When a room is over at the latest: the end of the timer. The others take newcomers for 4 hours. */
 const roomEnds = (r) => r.getInt("startsAt") + (r.getString("mode") === "timer" ? r.getInt("work") * 60e3 : 4 * 3600e3)
 
 /** The group's room, or null. One that is over or that everybody left is deleted here. */
@@ -160,7 +160,7 @@ function room(app, group, now) {
   const r = one(app, "rooms", "group = {:group}", { group })
   if (!r) return null
   const started = r.getInt("startsAt") > 0
-  if (started ? now < roomEnds(r) : seats(app, r, now).length > 0) return r
+  if (seats(app, r, now).length > 0 && (!started || now < roomEnds(r))) return r
   app.delete(r)
   return null
 }
@@ -168,6 +168,15 @@ function room(app, group, now) {
 function seats(app, r, now) {
   const started = r.getInt("startsAt") > 0
   return many(app, "seats", "room = {:r}", { r: r.id }, "created").filter((s) => started || now - s.getInt("seen") < waitSeconds * 1000)
+}
+
+/** What kind of session it is, as asked for. */
+function setMode(r, b) {
+  const minutes = (n) => Math.min(Math.max(Math.floor(n) || 0, 1), 999)
+  if (!["stopwatch", "timer", "pomodoro"].includes(b.mode)) throw new BadRequestError("stopwatch, timer or pomodoro")
+  r.set("mode", b.mode)
+  r.set("work", b.mode === "stopwatch" ? 0 : minutes(b.work))
+  r.set("rest", b.mode === "pomodoro" ? minutes(b.rest) : 0)
 }
 
 /** Sits down, or says that one is still there. */
@@ -181,12 +190,13 @@ function sit(app, r, user, now) {
 
 /** What a phone needs to know. All times are relative, so a wrong clock does no harm. */
 function describeRoom(app, r, me, now) {
-  const start = r.getInt("startsAt"), work = r.getInt("work"), rest = r.getInt("rest"), timer = r.getString("mode") === "timer"
+  const start = r.getInt("startsAt"), work = r.getInt("work"), rest = r.getInt("rest"), mode = r.getString("mode")
   let startsIn = null, left = null
   if (start) {
     startsIn = start - now
     if (startsIn < 0) {
-      if (timer) left = Math.ceil((roomEnds(r) - now) / 1000) // somebody late gets what is left
+      if (mode === "stopwatch") startsIn = 0 // nothing to wait for
+      else if (mode === "timer") left = Math.ceil((roomEnds(r) - now) / 1000) // somebody late gets what is left
       else { // and in a pomodoro waits for the next block of work
         const cycle = (work + rest) * 60e3
         startsIn = cycle - ((now - start) % cycle)
@@ -195,13 +205,13 @@ function describeRoom(app, r, me, now) {
   }
   const people = seats(app, r, now).map((s) => s.getString("user"))
   return {
-    id: r.id, mode: r.getString("mode"), work, rest, started: start > 0 && start <= now, startsIn, left, here: people.includes(me),
+    id: r.id, mode, work, rest, started: start > 0 && start <= now, startsIn, left, here: people.includes(me),
     people: people.filter((id) => id === me || !blocked(app, me, id)).map((id) => person(byId(app, "users", id))),
   }
 }
 
 module.exports = {
-  countdown, room, sit, describeRoom,
+  countdown, room, setMode, sit, describeRoom,
   s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
   visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, hasAudience, makePrivate, takeDown, dropFiles, unfriend, leave,
 }

@@ -13,7 +13,7 @@ import UserNotifications
 @Observable
 final class AppModel {
     enum Stage: Equatable {
-        case home, recording
+        case home, countdown, recording
         case leftover(Session)
         case finished(Session)
     }
@@ -39,6 +39,7 @@ final class AppModel {
     let maker: Maker
     let account: Account
     let uploader: Uploader
+    let together: Together
     // Not part of what screens observe.
     @ObservationIgnored private let keeper: Keeper
     @ObservationIgnored private var ticker: Timer?
@@ -70,6 +71,7 @@ final class AppModel {
         maker = Maker(files: files)
         account = Account(store: store, demo: demo)
         uploader = Uploader(account: account, files: files, store: store)
+        together = Together(account: account)
         if let saved = try? store.note("choice"), let choice = try? JSONDecoder().decode(Choice.self, from: Data(saved.utf8)) {
             self.choice = choice
         }
@@ -80,6 +82,7 @@ final class AppModel {
         account.signedOut = { [weak self] in self?.uploader.cancelAll() }
         maker.made = { [weak self] in self?.backUpSoon() }
         account.changed = { [weak self] in self?.reload() }
+        together.model = self
         reload()
     }
 
@@ -158,7 +161,13 @@ final class AppModel {
             // Asked here, where the reason is obvious. Refusing is fine.
             _ = await allowNotifications()
         }
-        guard let session = attempt({ try keeper.start(choice.plan, tagID: choice.tagID) }) else { return }
+        begin(choice.plan)
+    }
+
+    /// Everything that may ask something has been asked by now, so a session with
+    /// others starts at the right moment.
+    func begin(_ plan: Plan) {
+        guard let session = attempt({ try keeper.start(plan, tagID: choice.tagID) }) else { return }
         attempt { try files.prepare(session.id) }
         Diagnostics.note("start \(session.id) \(session.plan.mode)")
         lastSlot = -1
@@ -243,6 +252,7 @@ final class AppModel {
         Activities.end()
         cancelNotification()
         account.report(nil, tag: nil)
+        together.leave()
         syncSoon()
         Diagnostics.note("""
             end \(session.id) counted \(Int(session.length))s \
@@ -252,6 +262,9 @@ final class AppModel {
         stage = .finished(session)
         maker.make(session.id)
     }
+
+    /// Black, with the seconds until everybody starts. And back, for who leaves.
+    func countDown(_ on: Bool) { stage = on ? .countdown : .home }
 
     /// From the finished screen to history, as `done` does.
     func done() {

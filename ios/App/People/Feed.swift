@@ -1,4 +1,5 @@
 import Foundation
+import ProveitCore
 
 /// The server's answers, as described in server/README.md. Fields that are
 /// missing in an answer make decoding fail, unless they are optional.
@@ -23,6 +24,7 @@ struct Feed: Codable, Equatable {
     struct Group: Codable, Hashable, Identifiable {
         let id: String, name: String, owner: String, code: String
         let members: [Person]
+        var room: Room?
     }
 
     struct Share: Codable, Hashable, Identifiable {
@@ -62,6 +64,37 @@ struct Feed: Codable, Equatable {
     var kudos: [Kudos] = []
 
     func share(_ id: String) -> Share? { shares.first { $0.id == id } ?? mine.first { $0.id == id } }
+}
+
+/// People of a group who start a session at the same moment. All times are
+/// relative, so phones with wrong clocks still start together.
+struct Room: Codable, Hashable {
+    let id: String
+    let mode: Plan.Mode
+    let work: Int, rest: Int // minutes
+    let started: Bool
+    let startsIn: Double? // milliseconds
+    let left: Double? // seconds, in a timer that has begun
+    let here: Bool
+    let people: [Person]
+
+    /// "50 minutes", "25 / 5" or "stopwatch".
+    var words: String {
+        switch mode {
+        case .stopwatch: "stopwatch"
+        case .timer: work == 1 ? "1 minute" : "\(work) minutes"
+        case .pomodoro: "\(work) / \(rest)"
+        }
+    }
+
+    /// Somebody late to a timer gets what is left of it, in whole minutes.
+    var plan: Plan {
+        switch mode {
+        case .stopwatch: .stopwatch
+        case .timer: .timer(left.map { max(1, Int(($0 / 60).rounded())) } ?? work)
+        case .pomodoro: .pomodoro(work, rest)
+        }
+    }
 }
 
 struct Links: Codable { let video: URL; let still: URL }

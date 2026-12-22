@@ -261,22 +261,28 @@ test("studying together: everybody starts at once, and only the group knows", as
   const code = (await lea.call("GET", "/feed")).body.groups[0].code
   for (const who of [max, noa]) await who.call("POST", "/groups/join", { code })
   assert.deepEqual((await max.call("GET", at)).body, { room: null })
-  assert.equal((await lea.call("POST", at, { mode: "stopwatch" })).status, 400)
+  assert.equal((await lea.call("POST", at, { mode: "race" })).status, 400)
   const open = (await lea.call("POST", at, { mode: "timer", work: 50 })).body
   assert.deepEqual([open.here, open.startsIn, open.started, open.people.map((x) => x.username)], [true, null, false, ["lea"]])
   // The others see it before they sit down, and cannot start it from outside.
   const seen = (await max.call("GET", "/feed")).body.groups[0].room
   assert.deepEqual([seen.id, seen.here, seen.work], [open.id, false, 50])
   assert.equal((await max.call("POST", at + "/start")).status, 404)
+  assert.equal((await max.call("PATCH", at, { mode: "timer", work: 5 })).status, 404) // nor change it
   // A second one opening a room lands in the first.
   assert.equal((await max.call("POST", at, { mode: "pomodoro", work: 1, rest: 1 })).body.id, open.id)
+  const changed = (await max.call("PATCH", at, { mode: "pomodoro", work: 40, rest: 7 })).body
+  assert.deepEqual([changed.mode, changed.work, changed.rest], ["pomodoro", 40, 7])
+  await lea.call("PATCH", at, { mode: "timer", work: 50, rest: 9 })
   const go = (await max.call("POST", at + "/start")).body
+  assert.deepEqual([go.mode, go.work, go.rest], ["timer", 50, 0])
+  assert.equal((await lea.call("PATCH", at, { mode: "timer", work: 5 })).status, 400)
   await sleep(300)
   await lea.call("POST", at + "/start") // too late to change anything
   const [a, b] = await Promise.all([lea, max].map(async (who) => (await who.call("GET", at)).body.room))
   assert.ok(go.startsIn === 5000 && Math.abs(a.startsIn - b.startsIn) < 200 && a.startsIn < 4800, JSON.stringify([go, a, b]))
   // Strangers.
-  for (const [m, path] of [["GET", at], ["POST", at], ["POST", at + "/start"]]) assert.equal((await dan.call(m, path, m === "GET" ? undefined : { mode: "timer", work: 5 })).status, 404)
+  for (const [m, path] of [["GET", at], ["POST", at], ["PATCH", at], ["POST", at + "/start"]]) assert.equal((await dan.call(m, path, m === "GET" ? undefined : { mode: "timer", work: 5 })).status, 404)
   await dan.call("DELETE", at)
   assert.equal((await lea.call("GET", at)).body.room.people.length, 2)
   for (const c of ["rooms", "seats"]) {
@@ -303,6 +309,17 @@ test("studying together: everybody starts at once, and only the group knows", as
   // A waiting room that everybody left is gone.
   await w.call(admin, "PATCH", row(p.id), { startsAt: 0 })
   for (const who of [lea, noa]) await who.call("DELETE", at)
+  assert.equal((await lea.call("GET", at)).body.room, null)
+
+  // No timer: somebody late starts right away. When all have ended, a new one can be opened.
+  const s = (await lea.call("POST", at, { mode: "stopwatch", work: 5 })).body
+  assert.deepEqual([s.mode, s.work, s.rest], ["stopwatch", 0, 0])
+  await w.call(admin, "PATCH", row(s.id), { startsAt: Date.now() - 90 * 60e3 })
+  const joined = (await noa.call("POST", at)).body
+  assert.deepEqual([joined.started, joined.startsIn, joined.left], [true, 0, null])
+  await lea.call("DELETE", at)
+  assert.equal((await noa.call("GET", at)).body.room.id, s.id)
+  await noa.call("DELETE", at)
   assert.equal((await lea.call("GET", at)).body.room, null)
 })
 

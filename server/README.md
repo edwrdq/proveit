@@ -118,9 +118,9 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 | `POST /friends` `{code}` | ask somebody. `POST /friends/<user>/accept`, `DELETE /friends/<user>` |
 | `POST /blocks` `{user}` | `DELETE /blocks/<user>` |
 | `POST /groups` `{name}` | `POST /groups/join` `{code}`, `PATCH /groups/<id>` `{name?, owner?}`, `DELETE /groups/<id>`, `DELETE /groups/<id>/members/<user>` |
-| `POST /groups/<id>/room` `{mode, work, rest}` | study together: opens a room (`timer` or `pomodoro`, minutes), or sits down in the one there is |
-| `GET /groups/<id>/room` | `{room}` or `{room: null}`. Ask every 2 seconds while waiting: after 20 seconds of silence your seat is empty. `startsIn` is in milliseconds. In a timer that has begun, `left` is the seconds left. In a pomodoro that has begun, `startsIn` is the next block of work. |
-| `POST /groups/<id>/room/start` | anybody in the room, once. Everybody starts 5 seconds later. `DELETE /groups/<id>/room` leaves. |
+| `POST /groups/<id>/room` `{mode, work, rest}` | study together: opens a room (`stopwatch`, `timer` or `pomodoro`, minutes), or sits down in the one there is. `PATCH` with the same fields changes it until it starts. |
+| `GET /groups/<id>/room` | `{room}` or `{room: null}`. Ask every 2 seconds while waiting: after 20 seconds of silence your seat is empty. `startsIn` is in milliseconds. In a timer that has begun, `left` is the seconds left. In a pomodoro that has begun, `startsIn` is the next block of work, and in a stopwatch it is 0. |
+| `POST /groups/<id>/room/start` | anybody in the room, once. Everybody starts 5 seconds later. `DELETE /groups/<id>/room` leaves: call it when the session ends too, because a room is over when everybody left. |
 | `POST /shares` | `{session, friends, groups, tag, length, startedAt, day, videoBytes, stillBytes}`. Gives links to `PUT` the two files to, with the given headers. Then `POST /shares/<id>/ready`. Sent again, it changes who sees it. With `backup: true` it is kept as a backup too. Without `friends` and `groups` it is only that, and who sees it stays as it was. 507 means that the space is full. |
 | `GET /backups` | `{saved: [{id, session}], refused: [session]}`. Refused ones were taken down after a report. Fetch a backup with `GET /shares/<id>/links`. |
 | `DELETE /backups` | deletes up to 50 and gives `{left}`: repeat until 0. What is also shared stays shared. |

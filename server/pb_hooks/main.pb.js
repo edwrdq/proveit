@@ -367,17 +367,13 @@ routerAdd("DELETE", "/api/proveit/groups/{id}/members/{user}", (e) => {
 routerAdd("POST", "/api/proveit/groups/{id}/room", (e) => {
   const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), b = p.body(e), group = e.request.pathValue("id"), now = Date.now()
   if (!p.isMember(e.app, group, me.id)) throw new NotFoundError("not found")
-  const minutes = (n) => Math.min(Math.max(Math.floor(n) || 0, 1), 999)
   let answer
   e.app.runInTransaction((tx) => {
     let r = p.room(tx, group, now)
     if (!r) {
-      if (b.mode !== "timer" && b.mode !== "pomodoro") throw new BadRequestError("timer or pomodoro")
       r = new Record(tx.findCollectionByNameOrId("rooms"))
       r.set("group", group)
-      r.set("mode", b.mode)
-      r.set("work", minutes(b.work))
-      r.set("rest", b.mode === "timer" ? 0 : minutes(b.rest))
+      p.setMode(r, b)
       tx.save(r)
     }
     p.sit(tx, r, me.id, now)
@@ -394,6 +390,21 @@ routerAdd("GET", "/api/proveit/groups/{id}/room", (e) => {
   if (!r) return e.json(200, { room: null })
   if (p.one(e.app, "seats", "room = {:r} && user = {:u}", { r: r.id, u: me.id })) p.sit(e.app, r, me.id, now)
   return e.json(200, { room: p.describeRoom(e.app, r, me.id, now) })
+})
+
+/** Anybody in the room can change what it will be, until it starts. */
+routerAdd("PATCH", "/api/proveit/groups/{id}/room", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), b = p.body(e), group = e.request.pathValue("id"), now = Date.now()
+  let answer
+  e.app.runInTransaction((tx) => {
+    const r = p.isMember(tx, group, me.id) && p.room(tx, group, now)
+    if (!r || !p.describeRoom(tx, r, me.id, now).here) throw new NotFoundError("not found")
+    if (r.getInt("startsAt")) throw new BadRequestError("it has started")
+    p.setMode(r, b)
+    tx.save(r)
+    answer = p.describeRoom(tx, r, me.id, now)
+  })
+  return e.json(200, answer)
 })
 
 /** Anybody in the room can start it, once. */

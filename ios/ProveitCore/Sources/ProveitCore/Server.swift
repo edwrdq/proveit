@@ -79,6 +79,11 @@ public struct Server: Sendable {
         try await send(method, path, json: try JSONEncoder().encode(body))
     }
 
+    /// The same, for when the answer matters.
+    public func ask<T: Decodable>(_ method: String, _ path: String, _ body: [String: JSON] = [:], as _: T.Type = T.self) async throws -> T {
+        try decode(await call(method, path, body))
+    }
+
     public func decode<T: Decodable>(_ data: Data) throws -> T {
         do { return try JSONDecoder().decode(T.self, from: data) } catch {
             throw ServerError(status: 0, message: "not a proveit server")

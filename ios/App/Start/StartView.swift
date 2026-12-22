@@ -170,7 +170,7 @@ private struct TagPicker: View {
     }
 }
 
-private struct ModePicker: View {
+struct ModePicker: View {
     let unit: CGFloat
     @Environment(AppModel.self) private var model
 

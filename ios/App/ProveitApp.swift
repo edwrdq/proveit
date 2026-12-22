@@ -50,6 +50,8 @@ struct RootView: View {
                         PageView(page: page).toolbar(.hidden, for: .navigationBar)
                     }
             }
+        case .countdown:
+            CountdownView()
         case .recording:
             RecordingView(dimmed: Demo.dimmed)
         case .leftover(let session):
@@ -64,6 +66,7 @@ struct RootView: View {
 enum Page: Hashable {
     case look, remind, history, friends, addFriend, newGroup, settings
     case day(String), person(String), group(String), share(String)
+    case together(String), room(String)
     case report(user: String?, share: String?)
 }
 
@@ -82,6 +85,8 @@ struct PageView: View {
         case .person(let id): PersonView(id: id)
         case .group(let id): GroupView(id: id)
         case .share(let id): SharedView(id: id)
+        case .together(let id): TogetherView(group: id)
+        case .room(let id): RoomView(group: id)
         case .report(let user, let share): ReportView(user: user, share: share)
         }
     }
