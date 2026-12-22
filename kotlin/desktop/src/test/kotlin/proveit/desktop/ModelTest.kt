@@ -10,21 +10,23 @@ import proveit.Store
 /** The whole app without its window. ffmpeg's test picture stands in for the webcam, and the clock is moved by hand. */
 class ModelTest {
     private val root: File = Disk.createTempDirectory("proveit-model").toFile()
-    private val webcam = Webcam { listOf(listOf("-re", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=10")) }
+    private val fake = Webcam { listOf(listOf("-re", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=10")) }
+    private val models = mutableListOf<Model>()
+    private var screen: Eye = object : Eye { override fun open(again: Boolean): List<List<String>>? = null }
     private var time = 1_790_000_000_000L
     private val stores = mutableListOf<Store>()
-    private fun launch(): Model = Files(root).let { Model(it, Store(BundledSQLiteDriver(), it.database.path).also(stores::add), webcam, now = { time }) }
+    private fun launch(): Model = Files(root).let { Model(it, Store(BundledSQLiteDriver(), it.database.path).also(stores::add), fake, screen, now = { time }).also(models::add) }
     private fun pass(seconds: Int, m: Model) = repeat(seconds * 2) { time += 500; m.tick() }
     private fun wait(what: String, until: () -> Boolean) {
         val end = System.nanoTime() + 15_000_000_000
         while (!until()) { check(System.nanoTime() < end) { "waited too long for $what" }; Thread.sleep(20) }
     }
-    @AfterTest fun clean() { webcam.off(); stores.forEach { it.close() }; root.deleteRecursively() }
+    @AfterTest fun clean() { models.forEach { it.lookAway() }; stores.forEach { it.close() }; root.deleteRecursively() }
 
     @Test fun aSessionFromStartToVideoToGone() {
         val m = launch()
-        webcam.on(preview = true)
-        wait("a picture") { m.webcam.picture != null }
+        m.look(false)
+        wait("a picture") { m.preview != null }
         m.addTag("chem")
         m.start()
         assertEquals(Model.Page.Recording, m.page)
@@ -62,16 +64,17 @@ class ModelTest {
     }
 
     @Test fun beingKilledLosesNothing() {
-        webcam.on(preview = false)
-        wait("the camera") { webcam.shot() != null }
         val first = launch()
+        first.look(false); wait("the camera") { first.preview != null }
         first.start(); pass(40, first)
         val frames = first.files.frames(first.lastID()).list()!!.size
         time += 3_600_000 // killed here, and opened again an hour later
+        first.lookAway()
         val second = launch()
+        second.look(false)
         val left = assertIs<Model.Page.Leftover>(second.page)
         assertEquals(40.0, left.session.length, 5.0)
-        second.carryOn(); pass(10, second)
+        second.carryOn(); second.look(false); Thread.sleep(1500); pass(10, second)
         assertEquals("1", second.face.hours) // the clock never stopped
         assertTrue(second.files.frames(left.session.id).list()!!.size > frames)
         second.end()
@@ -87,10 +90,41 @@ class ModelTest {
     }
 
     @Test fun offMeansOff() {
-        webcam.on(preview = true); wait("a picture") { webcam.picture != null }
-        webcam.off()
+        val lens = Lens(fake)
+        lens.on(preview = true); wait("a picture") { lens.picture != null }
+        lens.off()
         Thread.sleep(300)
-        assertNull(webcam.picture); assertNull(webcam.shot())
+        assertNull(lens.picture); assertNull(lens.shot())
         assertFalse(ProcessHandle.current().descendants().anyMatch { it.info().command().orElse("").endsWith("ffmpeg") && it.isAlive })
+    }
+
+    @Test fun sayingNoToTheScreenGoesBackToTheWebcam() {
+        val m = launch()
+        m.choose(m.choice.copy(film = Source.SCREEN)); m.look(false)
+        wait("the webcam to be picked") { m.tick(); m.choice.film == Source.DESK }
+    }
+
+    @Test fun filmsTheScreenOnlyWhenPicked() {
+        var asked = 0; var closed = 0
+        screen = object : Eye {
+            override fun open(again: Boolean): List<List<String>> { asked++; return fake.open(again) }
+            override fun close() { closed++ }
+        }
+        val m = launch()
+        m.look(false); wait("a picture") { m.preview != null }
+        assertEquals(0, asked)
+        m.choose(m.choice.copy(film = Source.SCREEN)); m.look(false)
+        wait("the screen") { m.preview != null }
+        m.start(); m.look(false); pass(20, m)
+        m.pauseOrResume(); m.look(false); m.pauseOrResume(); m.look(false)
+        assertEquals(1, asked) // a pause does not ask again
+        assertTrue(m.files.frames(m.lastID()).list()!!.isNotEmpty())
+        m.end(); m.look(false)
+        wait("it to be closed") { closed == 1 }
+    }
+
+    @Test fun readsThePortalsAnswer() {
+        assertEquals(42L, ScreenShare.firstNode(listOf(arrayOf(org.freedesktop.dbus.types.UInt32(42), emptyMap<String, Any>()))))
+        assertNull(ScreenShare.firstNode(emptyList<Any>())); assertNull(ScreenShare.firstNode(null))
     }
 }

@@ -16,6 +16,10 @@ dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation("androidx.sqlite:sqlite-bundled-jvm:2.7.1")
+    // Asks the desktop for permission to film the screen. MIT licence.
+    implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
+    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+    runtimeOnly("org.slf4j:slf4j-nop:2.0.17") // its log goes nowhere
     testImplementation(kotlin("test"))
 }
 
@@ -23,7 +27,7 @@ compose.desktop.application {
     mainClass = "proveit.desktop.MainKt"
     jvmArgs("--enable-native-access=ALL-UNNAMED") // SQLite and the drawing are native code
     // One folder with the app and the Java it needs. scripts/linux puts it in the menu.
-    nativeDistributions { packageName = "proveit"; packageVersion = "1.0.0"; modules("jdk.unsupported") }
+    nativeDistributions { packageName = "proveit"; packageVersion = "1.0.0"; modules("jdk.unsupported", "jdk.security.auth", "java.xml") }
 }
 
 tasks.test {

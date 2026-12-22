@@ -10,4 +10,4 @@
 
 To try the app without a webcam or your own sessions, set `PROVEIT_CAMERA` to any ffmpeg input, such as `-re -f lavfi -i testsrc=size=1280x720:rate=10`, and `PROVEIT_HOME` to another folder.
 
-Needs Java 17 or later, and ffmpeg. `node ../server/test/kotlin.mjs` runs its sync code against a real server.
+Needs Java 17 or later, and ffmpeg. Filming the screen also needs GStreamer with its PipeWire plugin, and a desktop portal. Without them the app does not offer it. `node ../server/test/kotlin.mjs` runs its sync code against a real server.

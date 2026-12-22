@@ -24,66 +24,18 @@ internal fun jpegs(from: InputStream, each: (ByteArray) -> Boolean) {
     }
 }
 
-/**
- * The webcam, read through ffmpeg. It is only open, with its light on, between
- * [on] and [off]. If it is missing or another app has it, this keeps trying.
- */
-class Webcam(private val inputs: () -> List<List<String>> = ::cameras) {
-    /** What it sees now, for the start screen. null while there is nothing. */
-    var picture by mutableStateOf<ImageBitmap?>(null)
-        private set
+/** Something that can be filmed: the webcam or the screen. */
+interface Eye {
+    /** Programs that write JPEG pictures to their output, to try in turn. null: refused, so stop trying. [again]: they stopped by themselves. */
+    fun open(again: Boolean): List<List<String>>?
+    fun close() {}
+}
 
-    private class Shot(val jpeg: ByteArray, val at: Long)
-    /** One stretch of being on. A thread that finds itself replaced stops. */
-    private inner class Run(@Volatile var preview: Boolean) : Thread("webcam") {
-        @Volatile var wanted = true
-        @Volatile var process: Process? = null
-        @Volatile var last: Shot? = null
-
-        override fun run() {
-            while (wanted) {
-                for (input in inputs()) { if (!wanted) break; read(input) }
-                show(null)
-                if (wanted) runCatching { sleep(2000) }
-            }
-        }
-
-        private fun read(input: List<String>) = runCatching {
-            val p = ProcessBuilder(listOf("ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin") + input +
-                listOf("-vf", "fps=10", "-c:v", "mjpeg", "-q:v", "4", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-"))
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-            process = p
-            try {
-                jpegs(p.inputStream) { jpeg ->
-                    last = Shot(jpeg, System.nanoTime())
-                    if (preview) runCatching { show(Image.makeFromEncoded(jpeg).toComposeImageBitmap()) }
-                    wanted
-                }
-            } finally {
-                p.destroy()
-                p.waitFor() // the next one can only open the camera once this one let go
-            }
-        }
-
-        private fun show(image: ImageBitmap?) = synchronized(this@Webcam) { if (current === this) picture = image }
+/** The webcam, read through ffmpeg. */
+class Webcam(private val inputs: () -> List<List<String>> = ::cameras) : Eye {
+    override fun open(again: Boolean) = inputs().map {
+        listOf("ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin") + it + listOf("-vf", "fps=10", "-c:v", "mjpeg", "-q:v", "4", "-pix_fmt", "yuvj420p", "-f", "mjpeg", "-")
     }
-
-    @Volatile private var current: Run? = null
-
-    fun on(preview: Boolean): Unit = synchronized(this) {
-        if (!preview) picture = null
-        current?.let { it.preview = preview; return }
-        current = Run(preview).apply { isDaemon = true; start() }
-    }
-
-    fun off(): Unit = synchronized(this) {
-        current?.let { it.wanted = false; it.process?.destroy(); it.interrupt() }
-        current = null
-        picture = null
-    }
-
-    /** The newest picture, unless it is old because the camera stopped sending. */
-    fun shot(): ByteArray? = current?.last?.takeIf { System.nanoTime() - it.at < 2_000_000_000 }?.jpeg
 
     companion object {
         private fun cameras(): List<List<String>> {
@@ -94,4 +46,76 @@ class Webcam(private val inputs: () -> List<List<String>> = ::cameras) {
                 .map { listOf("-f", "v4l2", "-video_size", "1280x720", "-i", "/dev/$it") }
         }
     }
+}
+
+/**
+ * Looks through an [Eye]. It is only open, and the webcam's light on, between
+ * [on] and [off]. If nothing comes, because another app has the webcam, this
+ * keeps trying. [refused] is called when somebody said no.
+ */
+class Lens(private val eye: Eye, private val refused: () -> Unit = {}) {
+    /** What it sees now, for the start screen. null while there is nothing. */
+    var picture by mutableStateOf<ImageBitmap?>(null)
+        private set
+
+    private class Shot(val jpeg: ByteArray, val at: Long)
+    /** One stretch of being on. A thread that finds itself replaced stops. */
+    private inner class Run(@Volatile var preview: Boolean, private var before: Thread?) : Thread("lens") {
+        @Volatile var wanted = true
+        @Volatile var process: Process? = null
+        @Volatile var last: Shot? = null
+
+        override fun run() {
+            // Never two at once: the one before has to let go first.
+            before?.let { while (it.isAlive) runCatching { it.join() } }
+            before = null
+            var again = false
+            while (wanted) {
+                val programs = eye.open(again).also { again = true }
+                if (programs == null) { if (wanted) refused(); break }
+                for (program in programs) { if (!wanted) break; read(program) }
+                show(null)
+                interrupted() // forget it, so that closing is not cut short
+                eye.close()
+                if (wanted) runCatching { sleep(2000) }
+            }
+            show(null)
+        }
+
+        private fun read(program: List<String>) = runCatching {
+            val p = ProcessBuilder(program).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            process = p
+            try {
+                jpegs(p.inputStream) { jpeg ->
+                    last = Shot(jpeg, System.nanoTime())
+                    if (preview) runCatching { show(Image.makeFromEncoded(jpeg).toComposeImageBitmap()) }
+                    wanted
+                }
+            } finally {
+                p.destroy()
+                p.onExit().join() // the next one can only open the camera once this one let go
+            }
+        }
+
+        private fun show(image: ImageBitmap?) = synchronized(this@Lens) { if (current === this) picture = image }
+    }
+
+    @Volatile private var current: Run? = null
+    private var newest: Run? = null
+
+    fun on(preview: Boolean): Unit = synchronized(this) {
+        if (!preview) picture = null
+        current?.let { it.preview = preview; return }
+        current = Run(preview, newest).apply { isDaemon = true; start() }
+        newest = current
+    }
+
+    fun off(): Unit = synchronized(this) {
+        current?.let { it.wanted = false; it.process?.destroy(); it.interrupt() }
+        current = null
+        picture = null
+    }
+
+    /** The newest picture, unless it is old because the camera stopped sending. */
+    fun shot(): ByteArray? = current?.last?.takeIf { System.nanoTime() - it.at < 2_000_000_000 }?.jpeg
 }

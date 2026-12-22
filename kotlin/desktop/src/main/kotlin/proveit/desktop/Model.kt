@@ -22,7 +22,8 @@ import proveit.*
 class Model(
     val files: Files,
     private val store: Store,
-    val webcam: Webcam = Webcam(),
+    webcam: Eye = Webcam(),
+    screen: Eye = ScreenShare({ store.note("screen") }, { store.setNote("screen", it) }),
     private val film: Film = Film(),
     private val now: () -> Long = System::currentTimeMillis,
 ) : StartActions, RecordingActions {
@@ -56,6 +57,24 @@ class Model(
     private val videos = mutableStateMapOf<String, Video>()
     /** Called when a timer runs out. */
     var timerDone: () -> Unit = {}
+
+    private val desk = Lens(webcam)
+    // Saying no to the desktop's question goes back to the webcam. During a session it only stops the filming.
+    @Volatile private var screenRefused = false
+    private val screen = Lens(screen) { screenRefused = true }
+    private val lens get() = if (choice.film == Source.SCREEN) screen else desk
+    /** What would be filmed now, for the start screen. */
+    val preview get() = lens.picture
+
+    /** Opens what is picked while it is needed, and nothing else. */
+    fun look(minimized: Boolean) {
+        val previewing = page == Page.Start && !minimized
+        // The screen stays open in a pause, or the desktop might ask again after it.
+        val wanted = previewing || (page == Page.Recording && (!face.paused || choice.film == Source.SCREEN))
+        (if (lens === desk) screen else desk).off()
+        if (wanted) lens.on(previewing) else lens.off()
+    }
+    fun lookAway() { desk.off(); screen.off() }
 
     private val keeper = Keeper(store, now)
     // Videos are made one at a time, away from the screen.
@@ -118,6 +137,7 @@ class Model(
 
     /** Call about twice a second. */
     fun tick() {
+        if (screenRefused) { screenRefused = false; if (page == Page.Start) choose(choice.copy(film = Source.DESK)) }
         val session = keeper.current ?: return
         if (page != Page.Recording) return
         val t = now()
@@ -128,7 +148,7 @@ class Model(
             keeper.tick()?.let { finish(it); timerDone(); return }
         }
         val slot = session.frameSlot(t)
-        if (slot != null && slot > lastSlot) webcam.shot()?.let { jpeg ->
+        if (slot != null && slot > lastSlot) lens.shot()?.let { jpeg ->
             // A full disk must not stop the clock.
             runCatching { files.saveFrame(session.id, slot, jpeg) }.onSuccess { lastSlot = slot }.onFailure { System.err.println("frame: ${it.message}") }
         }

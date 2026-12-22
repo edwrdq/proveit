@@ -39,7 +39,7 @@ fun main() {
     if (lock == null) { show.createNewFile(); return }
     show.delete()
     val model = Model.open(files)
-    Runtime.getRuntime().addShutdownHook(Thread { model.webcam.off() })
+    Runtime.getRuntime().addShutdownHook(Thread { model.lookAway() })
 
     application {
         val state = rememberWindowState(size = DpSize(1200.dp, 760.dp), position = WindowPosition(Alignment.Center))
@@ -51,11 +51,10 @@ fun main() {
                 delay(500)
             }
         }
-        // The webcam is on only while its picture is on the start screen, or while filming.
+        // The webcam and the screen are looked at only while the picture is on the start screen, or while filming.
         val recording = model.page == Model.Page.Recording
         val filming = recording && !model.face.paused
-        val previewing = model.page == Model.Page.Start && !state.isMinimized
-        LaunchedEffect(filming, previewing) { if (filming || previewing) model.webcam.on(preview = previewing) else model.webcam.off() }
+        LaunchedEffect(filming, model.page, state.isMinimized, model.choice.film) { model.look(state.isMinimized) }
         if (filming) DisposableEffect(Unit) { val awake = stayAwake(); onDispose { awake?.destroy() } }
 
         val icon = remember { BitmapPainter(Image.makeFromEncoded(Model::class.java.getResourceAsStream("/icon.png")!!.readBytes()).toComposeImageBitmap()) }
@@ -89,8 +88,8 @@ fun main() {
 @Composable
 private fun Screen(model: Model) {
     when (val page = model.page) {
-        // The screen itself cannot be filmed yet, so it is not offered.
-        Model.Page.Start -> StartScreen(model.choice, model.tags, model.webcam.picture, model, listOf(Source.DESK))
+        // Without a portal or GStreamer the screen cannot be filmed, and is not offered.
+        Model.Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (ScreenShare.works) Source.entries else listOf(Source.DESK))
         Model.Page.Recording -> RecordingScreen(model.face, model)
         is Model.Page.Leftover -> LeftoverScreen(page.session.length, model.tagName(page.session), model::carryOn, model::endLeftover)
         is Model.Page.Finished -> Finished(model, page.session)
