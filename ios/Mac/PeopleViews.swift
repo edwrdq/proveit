@@ -73,7 +73,7 @@ private extension AppModel {
 }
 
 /// Words next to each other, and more of them on the next line.
-private struct Line<Content: View>: View {
+private struct Row<Content: View>: View {
     @Environment(\.unit) private var u
     @ViewBuilder let content: Content
     var body: some View { Flow(across: 34 * u, down: 4 * u) { content } }
@@ -176,7 +176,7 @@ private struct SignInView: View {
         } else {
             PeoplePage("sign in", back: model.back) { u in
                 Entry(hint: "email", send: "send code", unit: u) { asked = ($0, try await account.requestCode($0)) }.frame(width: 440 * u)
-                Line {
+                Row {
                     PageWord("rules") { model.open("rules") }
                     PageWord("privacy") { model.open("privacy") }
                     PageWord("server") { typingServer = true }
@@ -195,7 +195,7 @@ private struct People: View {
             if !feed.friends.isEmpty, model.askAboutWorking {
                 VStack(alignment: .leading, spacing: 0) {
                     Big("show friends when you work?", 56, 60)
-                    Line {
+                    Row {
                         ActionWord("yes", u) { try await model.showWorking(true) }
                         ActionWord("no", u) { try await model.showWorking(false) }
                     }
@@ -210,13 +210,13 @@ private struct People: View {
                 }
             }
             if !feed.working.isEmpty { WorkingRows() }
-            Line {
+            Row {
                 ForEach(feed.friends) { person in PageWord(person.username) { model.path.append(.person(person.id)) } }
                 PageWord("add", underline: true) { model.path.append(.addFriend) }
             }
             VStack(alignment: .leading, spacing: 0) {
                 Big("groups", 56, 60)
-                Line {
+                Row {
                     ForEach(feed.groups) { group in PageWord(group.name) { model.path.append(.group(group.id)) } }
                     PageWord("new", underline: true) { model.path.append(.newGroup) }
                 }
@@ -273,7 +273,7 @@ struct AddFriendView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Word("your code", 22)
                     Big(code, 108, 96).textSelection(.enabled)
-                    Line {
+                    Row {
                         if let link = model.link("add/\(code)") { ShareLink(item: link) { Word("send it", 24) } }
                         ActionWord("new code", u) { try await account.change(["newCode": .bool(true)]) }
                     }
@@ -293,7 +293,7 @@ struct NewGroupView: View {
 
     var body: some View {
         PeoplePage("group", back: model.back) { u in
-            Line {
+            Row {
                 Pick("new", 26, on: !joins, shape: 0) { joins = false }
                 Pick("join", 26, on: joins, shape: 1) { joins = true }
             }
@@ -321,7 +321,7 @@ struct GroupView: View {
         } right: { _ in
             ShareRows(shares: (account.feed.shares + account.feed.mine).filter { $0.groups.contains(id) && $0.ready }.sorted { $0.startedAt > $1.startedAt })
         } foot: { u in
-            Line {
+            Row {
                 if editing != nil {
                     PageWord("stop") { editing = nil }
                 } else if let group, group.owner == me {
@@ -357,7 +357,7 @@ struct GroupView: View {
         }
         if editing == .removing { Big("remove who?", 56, 56) }
         if editing == .handing { Big("give it to who?", 56, 56) }
-        Line {
+        Row {
             ForEach(group.members.filter { editing == nil || editing == .name || $0.id != me }) { person in
                 switch editing {
                 case .removing:
@@ -408,7 +408,7 @@ struct PersonView: View {
         let person = (feed.friends + feed.groups.flatMap(\.members)).first { $0.id == id }
         PeoplePage(person?.username ?? "gone", back: model.back) { u in
             if person != nil, id != account.me?.id {
-                Line {
+                Row {
                     if friend {
                         ActionWord(nudged ? "nudged" : "nudge", u) {
                             try await account.act("POST", "/nudges", ["to": .string(id)])
@@ -456,7 +456,7 @@ struct SharedView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Big("\(share.by.username) \(Words.length(share.length))" + (share.tag.isEmpty ? "" : " of \(share.tag)"), 130, 110, fits: 1040)
                     Spacer(minLength: 0)
-                    Line {
+                    Row {
                         ActionWord(playing ? "stop" : "play", u) {
                             // A new link each time: they work for minutes only.
                             if !playing { video = try await account.links(id).video }
@@ -529,13 +529,13 @@ struct AudienceView: View {
             if !feed.friends.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Big("friends", 56, 60)
-                    Line { ForEach(Array(feed.friends.enumerated()), id: \.element.id) { i, p in Pick(p.username, 26, on: friends.contains(p.id), shape: i) { friends.formSymmetricDifference([p.id]) } } }
+                    Row { ForEach(Array(feed.friends.enumerated()), id: \.element.id) { i, p in Pick(p.username, 26, on: friends.contains(p.id), shape: i) { friends.formSymmetricDifference([p.id]) } } }
                 }
             }
             if !feed.groups.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Big("groups", 56, 60)
-                    Line { ForEach(Array(feed.groups.enumerated()), id: \.element.id) { i, g in Pick(g.name, 26, on: groups.contains(g.id), shape: i + 2) { groups.formSymmetricDifference([g.id]) } } }
+                    Row { ForEach(Array(feed.groups.enumerated()), id: \.element.id) { i, g in Pick(g.name, 26, on: groups.contains(g.id), shape: i + 2) { groups.formSymmetricDifference([g.id]) } } }
                 }
             }
             if !friends.isEmpty || !groups.isEmpty {
@@ -583,7 +583,7 @@ struct SettingsView: View {
             EmptyView()
         } foot: { u in
             HStack(spacing: 0) {
-                Line {
+                Row {
                     PageWord("rename") { renaming = true }
                     ActionWord("export", u) { try await export() }
                     PageWord("rules") { model.open("rules") }
@@ -626,7 +626,7 @@ struct SettingsView: View {
             }
             let waiting = up.jobs.filter { $0.backup == true }.count, missing = up.missing(model.sessions)
             if let problem = up.problem { Word(problem, 22) } else if up.backsUp, waiting > 0 { Word("\(waiting) to go", 22) }
-            Line {
+            Row {
                 if let left = up.fetching { Word("getting \(left)", 24) } else if !missing.isEmpty { ActionWord("get \(missing.count) back", u) { try await up.bringBack(missing) } }
                 if up.saved?.isEmpty == false {
                     ActionWord("delete backups", u, asks: "really delete backups") {
@@ -640,7 +640,7 @@ struct SettingsView: View {
         if !me.blocked.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Big("blocked", 44, 48)
-                Line {
+                Row {
                     ForEach(me.blocked) { person in
                         ActionWord(person.username, u, asks: "unblock \(person.username)") {
                             try await account.act("DELETE", "/blocks/\(person.id)")
