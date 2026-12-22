@@ -1,5 +1,6 @@
 package proveit.android
 
+import androidx.compose.ui.platform.LocalConfiguration
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.view.Surface
@@ -196,3 +197,7 @@ fun Strip(sessions: List<Session>, files: Files, modifier: Modifier) = Row(modif
         Box(Modifier.weight(maxOf(s.length, 1.0).toFloat()).fillMaxHeight()) { Filled(picture(files.still(s.id), 540), Modifier.fillMaxSize(), up = -1 / 3f) }
     }
 }
+
+/** The phone's language, for the names of days and the first day of the week. */
+@Composable
+fun language(): java.util.Locale = LocalConfiguration.current.locales[0]

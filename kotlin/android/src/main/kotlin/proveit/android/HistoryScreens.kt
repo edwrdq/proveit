@@ -25,7 +25,7 @@ fun LocalDate.words(pattern: String) = format(DateTimeFormatter.ofPattern(patter
 @Composable
 fun HistoryScreen(model: Model) = Whole { f ->
     val period = model.period
-    val history = History(model.sessions, period, model.offset, System.currentTimeMillis(), ZoneId.systemDefault(), WeekFields.of(Locale.getDefault()).firstDayOfWeek)
+    val history = History(model.sessions, period, model.offset, System.currentTimeMillis(), ZoneId.systemDefault(), WeekFields.of(language()).firstDayOfWeek)
     Column(Modifier.fillMaxSize()) {
         BigLines(listOf(Times.length(history.total)), 150, f.width - 40.u, Modifier.padding(start = 24.u, top = f.top))
         Flow(38, 0, Modifier.padding(start = 40.u, end = 26.u, top = 34.u)) {
@@ -76,7 +76,7 @@ private fun DayRow(name: String, sessions: List<Session>, total: Double, wide: D
 @Composable
 private fun Month(history: History, model: Model, f: Frame) = Column(verticalArrangement = Arrangement.spacedBy(8.u)) {
     val first = history.entries[0].day; val cell = f.across / 7
-    val blanks = (first.dayOfWeek.value - WeekFields.of(Locale.getDefault()).firstDayOfWeek.value + 7) % 7
+    val blanks = (first.dayOfWeek.value - WeekFields.of(language()).firstDayOfWeek.value + 7) % 7
     Big(first.words("MMMM yyyy"), 38, 44, Modifier.padding(start = 26.u, bottom = 6.u))
     for (week in (List(blanks) { null } + history.entries).chunked(7)) Row {
         for (e in week) {

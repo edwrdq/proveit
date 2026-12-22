@@ -29,6 +29,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import proveit.ui.LocalStill
 import proveit.ui.LocalTextScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import proveit.ui.Page
 import proveit.ui.Palette
 
@@ -104,7 +106,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         val still = demoStill || remember(page) { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-        CompositionLocalProvider(LocalStill provides still, LocalTextScale provides config.fontScale.coerceIn(0.85f, 1.6f)) {
+        CompositionLocalProvider(LocalStill provides still, LocalTextScale provides config.fontScale.coerceIn(0.85f, 1.6f),
+            // The app makes its small words larger itself, so Android must not do it again.
+            LocalDensity provides Density(resources.displayMetrics.density, 1f)) {
             // Keeps how far a page was scrolled, for going back to it.
             rememberSaveableStateHolder().SaveableStateProvider(page.toString()) { Screen(model) }
         }

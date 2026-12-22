@@ -325,7 +325,7 @@ fun SettingsScreen(model: Model) {
                 Column {
                     YesNo("back up my lapses", people.backsUp) { people.uploads.setBackup(it); if (it) people.send() }
                     val waiting = people.jobs.count { it.backup }; val left = people.fetching; val problem = people.problem
-                    if (problem != null) Words(problem, 22, wrap = true) else if (people.backsUp && waiting > 0) Words("$waiting to go", 22)
+                    if (problem != null) Words(problem, 22, line = 28, wrap = true) else if (people.backsUp && waiting > 0) Words("$waiting to go", 22)
                     val missing = people.saved?.let { model.sessions.filter { s -> s.id in it && !model.files.video(s.id).exists() } }.orEmpty()
                     if (left != null) Words("getting $left", 24) else if (missing.isNotEmpty()) Act("get ${missing.size} back") { people.uploads.bringBack(missing); missing.forEach { model.look(it.id) } }
                     if (people.saved?.isNotEmpty() == true) Act("delete backups", "really delete backups") { people.uploads.deleteBackups(); account.loadMe() }
@@ -371,7 +371,7 @@ fun AudienceScreen(model: Model, session: Session) {
     var groups by remember { mutableStateOf((job?.groups ?: old?.groups).orEmpty().toSet()) }
     BigPage("who sees it") {
         Column(Modifier.fillMaxWidth().padding(start = 40.u, end = 26.u), Arrangement.spacedBy(30.u)) {
-            if (feed.friends.isEmpty() && feed.groups.isEmpty()) Words("nobody yet. add friends first", 22, wrap = true)
+            if (feed.friends.isEmpty() && feed.groups.isEmpty()) Words("nobody yet. add friends first", 22, line = 28, wrap = true)
             if (feed.friends.isNotEmpty()) Flow(34, 8) { feed.friends.forEachIndexed { i, p -> Pick(p.username, p.id in friends, i, 28) { friends = if (p.id in friends) friends - p.id else friends + p.id } } }
             if (feed.groups.isNotEmpty()) Flow(34, 8) { feed.groups.forEachIndexed { i, g -> Pick(g.name, g.id in groups, i + 1, 28) { groups = if (g.id in groups) groups - g.id else groups + g.id } } }
             Flow(24, 8) {
@@ -420,7 +420,7 @@ fun WaitingScreen(model: Model, group: String) = Whole { f ->
                 if (says != null) Words(says, 22, Modifier.offset(y = 13.u))
             }
         }
-        problem?.let { Words(it, 22, wrap = true) }
+        problem?.let { Words(it, 22, line = 28, wrap = true) }
     }
     Box(Modifier.align(Alignment.BottomStart).padding(start = 26.u, end = 26.u, bottom = 278.u)) { VoiceWords(people, group, size = 24) }
     Row(Modifier.fillMaxWidth().background(Palette.paper).padding(top = f.top, start = 26.u, end = 26.u, bottom = 8.u), Arrangement.SpaceBetween, Alignment.CenterVertically) {

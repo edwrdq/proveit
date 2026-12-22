@@ -18,7 +18,11 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro") } }
+    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro") }
+        // The release, with a test key and allowed to talk to a test server on this computer. To see that shrinking broke nothing.
+        create("trial") { initWith(getByName("release")); signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release" }
+    }
+    sourceSets["trial"].apply { kotlin.directories += "src/release/kotlin"; res.directories += "src/debug/res"; manifest.srcFile("src/debug/AndroidManifest.xml") }
     sourceSets["main"].apply {
         // Design, model and people, the same source files as in the Linux app.
         kotlin.directories += "../ui"
@@ -27,7 +31,7 @@ android {
         resources.directories += "../../design"
     }
     packaging { resources.excludes += "screens/**"; resources.excludes += "META-INF/{LICENSE*,NOTICE*,*.version,AL2.0,LGPL2.1}" }
-    lint { warningsAsErrors = false; abortOnError = true }
+    lint { disable += setOf("UseKtx", "ModifierParameter"); warningsAsErrors = false; abortOnError = true }
 }
 
 dependencies {

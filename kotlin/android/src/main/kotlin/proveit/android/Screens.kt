@@ -86,9 +86,11 @@ fun StartScreen(model: Model) {
         // A tap anywhere ends typing, before what was tapped hears of it.
         awaitEachGesture { awaitFirstDown(false, PointerEventPass.Initial); focus.clearFocus() }
     }) { f ->
+        // Larger text needs more room above, for the two links, and below, for the other two.
+        val scale = LocalTextScale.current; val above = maxOf(98.u, (88 * scale + 8).u); val below = maxOf(254.u, (212 + 44 * scale).u)
         // Scrolls only if it does not fit, with very many tags or very large text.
         Box(Modifier.fillMaxSize().padding(top = f.top).imePadding()) {
-            Column(Modifier.padding(bottom = if (WindowInsets.isImeVisible) 0.u else 254.u).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 28.u, top = 98.u, bottom = 24.u)) {
+            Column(Modifier.padding(bottom = if (WindowInsets.isImeVisible) 0.u else below).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 28.u, top = above, bottom = 24.u)) {
                 Tags(model)
                 Modes(model.choice, Modifier.padding(top = 44.u), model::choose)
             }
@@ -188,20 +190,20 @@ fun RemindScreen(model: Model) = BigPage("remind me") {
     LaunchedEffect(model.front) { allowed = Notices.allowed(model.app) || android.os.Build.VERSION.SDK_INT >= 33 && reminder.weekdays.isEmpty() }
     Margin {
         Flow(34, 8, Modifier.padding(start = 12.u)) {
-            val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+            val first = WeekFields.of(language()).firstDayOfWeek
             for (i in 0L..6L) {
                 val day: DayOfWeek = first.plus(i); val number = day.value % 7 + 1; val on = number in reminder.weekdays // 1 is sunday, as on the iPhone
-                Press(day.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()), {
+                Press(day.getDisplayName(TextStyle.FULL_STANDALONE, language()), {
                     model.remind(reminder.copy(weekdays = if (on) reminder.weekdays - number else reminder.weekdays + number))
                     if (!on && screen != null) screen.later { if (android.os.Build.VERSION.SDK_INT >= 33) screen.ask(android.Manifest.permission.POST_NOTIFICATIONS); allowed = Notices.allowed(model.app) }
-                }, Modifier.penCircle(on, PenSize.SMALL, i.toInt()), on) { Words(day.getDisplayName(TextStyle.SHORT_STANDALONE, Locale.getDefault()).lowercase().trimEnd('.'), 28) }
+                }, Modifier.penCircle(on, PenSize.SMALL, i.toInt()), on) { Words(day.getDisplayName(TextStyle.SHORT_STANDALONE, language()).lowercase().trimEnd('.'), 28) }
             }
         }
         // The normal Android clock, which knows about 12 and 24 hours.
         val whole = screen == null || DateFormat.is24HourFormat(screen)
         val shown = if (whole) "%d:%02d".format(reminder.hour, reminder.minute) else "%d:%02d %s".format((reminder.hour + 11) % 12 + 1, reminder.minute, if (reminder.hour < 12) "am" else "pm")
         Press("time, $shown", { screen?.let { TimePickerDialog(it, { _, h, m -> model.remind(model.reminder.copy(hour = h, minute = m)) }, reminder.hour, reminder.minute, whole).show() } }) { Big(shown, 118, 110) }
-        if (allowed) Words("only on days you have not worked yet", 20, wrap = true)
+        if (allowed) Words("only on days you have not worked yet", 20, line = 26, wrap = true)
         else PageWord("allow notifications", 24) { model.open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, model.app.packageName)) }
     }
 }
@@ -300,7 +302,7 @@ fun FinishedScreen(model: Model, session: Session) = Whole { f ->
         BigLines(listOfNotNull(Times.length(session.length), model.tagName(session)?.let { "of $it" }), 118, f.width - 48.u, Modifier.padding(start = 24.u, top = 24.u))
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(horizontal = 26.u), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Press("share", { model.go(Page.Card(session)) }, Modifier.background(Palette.ink).height(56.u).padding(horizontal = 30.u)) { Words("share", 24, Modifier.align(Alignment.Center), color = Palette.paper) }
+            Press("share", { model.go(Page.Card(session)) }, Modifier.background(Palette.ink).heightIn(min = 56.u).padding(horizontal = 30.u)) { Words("share", 24, Modifier.align(Alignment.Center), color = Palette.paper) }
             SaveWord(model, session, 22)
             Press("done", model::history) { Words("done", 22, line = 56) }
         }

@@ -58,7 +58,7 @@ fun SolidWord(word: String, enabled: Boolean = true, act: () -> Unit) {
     var working by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.u)) {
-        Press(word, { if (enabled && !working) { working = true; scope.launch { problem = attempt(act); working = false } } }, Modifier.background(Palette.ink).height(56.u).padding(horizontal = 32.u)) {
+        Press(word, { if (enabled && !working) { working = true; scope.launch { problem = attempt(act); working = false } } }, Modifier.background(Palette.ink).heightIn(min = 56.u).padding(horizontal = 32.u)) {
             Words(if (working) "wait" else word, 24, Modifier.align(Alignment.Center), color = Palette.paper)
         }
         problem?.let { Words(it, 22) }
@@ -91,7 +91,7 @@ fun Entry(hint: String, send: String, start: String = "", digits: Boolean = fals
                 singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }), cursorBrush = SolidColor(ink), textStyle = wordStyle(28))
         }
         Row(Modifier.padding(top = 20.u), Arrangement.spacedBy(20.u), Alignment.CenterVertically) {
-            Press(send, ::go, Modifier.background(ink).height(56.u).padding(horizontal = 32.u)) { Words(if (working) "wait" else send, 24, Modifier.align(Alignment.Center), color = Palette.paper) }
+            Press(send, ::go, Modifier.background(ink).heightIn(min = 56.u).padding(horizontal = 32.u)) { Words(if (working) "wait" else send, 24, Modifier.align(Alignment.Center), color = Palette.paper) }
             problem?.let { Words(it, 22) }
         }
     }
