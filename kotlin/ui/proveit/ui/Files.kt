@@ -1,9 +1,9 @@
-package proveit.desktop
+package proveit.ui
 
 import java.io.File
 
 /**
- * Where everything is kept on this computer. The folders are laid out as on the iPhone:
+ * Where everything is kept on this device. The folders are laid out as on the iPhone:
  *
  *     proveit.db
  *     sessions/<id>/frames/000012.jpg   named by 5 second slot, so gaps are visible
@@ -23,13 +23,5 @@ class Files(val root: File) {
         val draft = frames(id).apply { mkdirs() }.resolve("draft")
         draft.writeBytes(jpeg)
         check(draft.renameTo(frames(id).resolve("%06d.jpg".format(slot)))) { "cannot save a frame" }
-    }
-
-    companion object {
-        fun standard(): Files {
-            val set = System.getenv("PROVEIT_HOME") // for trying things out without touching the real sessions
-            val data = System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: (System.getProperty("user.home") + "/.local/share")
-            return Files(if (set != null) File(set) else File(data, "proveit"))
-        }
     }
 }

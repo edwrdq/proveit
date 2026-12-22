@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -123,7 +124,7 @@ private fun Month(history: History, files: Files, act: HistoryActions) {
 
 interface DayActions {
     fun tagName(s: Session): String?
-    fun video(s: Session): Model.Video?
+    fun video(s: Session): Video?
     fun share(s: Session): Boolean
     fun saveVideo(s: Session): Boolean
     fun retag(s: Session, tag: String?)
@@ -154,21 +155,21 @@ private fun SessionPart(s: Session, tags: List<Tag>, files: Files, act: DayActio
     var saved by remember { mutableStateOf<String?>(null) }
     var shared by remember { mutableStateOf<String?>(null) }
     val video = act.video(s)
-    if (video == Model.Video.None) Box(Modifier.fillMaxWidth().height(84.u).background(Palette.ink))
+    if (video == Video.None) Box(Modifier.fillMaxWidth().height(84.u).background(Palette.ink))
     else Footage(picture(files.still(s.id), version = video), files.video(s.id), playing, { playing = false }, Modifier.fillMaxWidth().height(258.u))
     val words = listOfNotNull(Times.length(s.length), act.tagName(s)).joinToString(" of ")
     Big(words, minOf(80f, 640 / (words.length * 0.36f)), 68, Modifier.padding(top = 14.u), spacing = -0.015)
     @OptIn(ExperimentalLayoutApi::class)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(28.u)) {
         when (video) {
-            is Model.Video.Ready -> {
+            is Video.Ready -> {
                 PlayWord(video.seconds, 24) { playing = !playing }
                 Press("save video", { saved = if (act.saveVideo(s)) "saved" else "not saved" }) { Words(saved ?: "save video", 24) }
                 Press("copy the video", { shared = if (act.share(s)) "copied" else "not copied" }) { Words(shared ?: "share", 24) }
                 act.send?.let { send -> Press("friends", { send(s) }) { Words("friends", 24) } }
             }
-            Model.Video.Making -> Words("making video", 24)
-            Model.Video.Failed -> Words("video failed", 24)
+            Video.Making -> Words("making video", 24)
+            Video.Failed -> Words("video failed", 24)
             else -> {}
         }
         if (tags.isNotEmpty()) Press("tag", { tagging = !tagging }) { Words("tag", 24) }

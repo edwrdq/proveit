@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit

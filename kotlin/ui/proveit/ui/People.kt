@@ -1,4 +1,4 @@
-package proveit.desktop
+package proveit.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +26,7 @@ private class SecretFile(private val file: File) : Account.Secrets {
 }
 
 /** What the shared code knows about people, for the screens: they redraw when it changes. */
-class People(private val store: Store, files: Files, now: () -> Long, private val sessions: () -> List<Session>) {
+class People(private val store: Store, files: Files, sound: Sound, now: () -> Long, private val sessions: () -> List<Session>) {
     private val workers = Executors.newCachedThreadPool { Thread(it, "network").apply { isDaemon = true } }
     /** Runs something that talks to the server, without waiting for it. */
     fun later(work: () -> Unit) { workers.execute { runCatching(work).onFailure { if (it !is ServerError) System.err.println("network: $it") } } }
@@ -34,7 +34,7 @@ class People(private val store: Store, files: Files, now: () -> Long, private va
     val account = Account(store, SecretFile(files.root.resolve("account")), STANDARD, now)
     val uploads = Uploads(store, account, object : Uploads.Footage { override fun video(session: String) = files.video(session); override fun still(session: String) = files.still(session) })
     val together = Together(account, now, ::later)
-    val voice = Voice(account, Microphone(), now, ::later)
+    val voice = Voice(account, sound, now, ::later)
 
     // The shared code knows nothing of Compose. Reading `version` ties a screen to it.
     private var version by mutableStateOf(0)
@@ -95,8 +95,6 @@ class People(private val store: Store, files: Files, now: () -> Long, private va
         store.setNote("answeredWorking", "yes")
         bump()
     }
-
-    fun open(page: String) { account.address?.let { runCatching { ProcessBuilder("xdg-open", "$it/$page").start() } } }
 
     /** The pictures of the tests have no server behind them. */
     var pretending = false; private set

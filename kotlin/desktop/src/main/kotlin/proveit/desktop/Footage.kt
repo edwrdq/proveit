@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -82,13 +83,4 @@ fun Strip(sessions: List<Session>, files: Files, modifier: Modifier) = Row(modif
             if (still != null) Image(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -1 / 3f))
         }
     }
-}
-
-/** The handwritten ??? of a day with nothing. */
-@Composable
-fun QuestionMarks(modifier: Modifier) = Canvas(modifier) {
-    val scale = size.height / 246f
-    drawContext.transform.scale(scale, scale, androidx.compose.ui.geometry.Offset.Zero)
-    drawContext.transform.translate(-795f, -52f)
-    for (path in questionMarks) pen(path, 1f, Palette.ink, 15f)
 }

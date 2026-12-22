@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -31,7 +32,7 @@ import proveit.Period
 import proveit.Session
 
 fun main() {
-    val files = Files.standard().apply { root.mkdirs() }
+    val files = standardFiles().apply { root.mkdirs() }
     // Two copies at once would both write the running session. The second one
     // asks the first to show itself, and leaves. The lock goes when the app does.
     val lock = RandomAccessFile(files.root.resolve("lock"), "rw").channel.tryLock()
@@ -39,6 +40,7 @@ fun main() {
     if (lock == null) { show.createNewFile(); return }
     show.delete()
     val model = Model.open(files)
+    loadType()
     followTheme()
     Runtime.getRuntime().addShutdownHook(Thread { model.lookAway() })
 
@@ -53,21 +55,21 @@ fun main() {
             }
         }
         // Half a second would be late for a start together.
-        if (model.page == Model.Page.Countdown) LaunchedEffect(Unit) { while (true) { model.startTogether(); delay(40) } }
+        if (model.page == Page.Countdown) LaunchedEffect(Unit) { while (true) { model.startTogether(); delay(40) } }
         // The webcam and the screen are looked at only while the picture is on the start screen, or while filming.
-        val recording = model.page == Model.Page.Recording
+        val recording = model.page == Page.Recording
         val filming = recording && !model.face.paused
         LaunchedEffect(filming, model.page, state.isMinimized, model.choice.film) { model.look(state.isMinimized) }
         if (filming) DisposableEffect(Unit) { val awake = stayAwake(); onDispose { awake?.destroy() } }
 
         val icon = remember { BitmapPainter(Image.makeFromEncoded(Model::class.java.getResourceAsStream("/icon.png")!!.readBytes()).toComposeImageBitmap()) }
-        val black = recording || model.page == Model.Page.Countdown
+        val black = recording || model.page == Page.Countdown
         // Closing the window while recording only makes it small, so nobody ends a session by accident.
         Window({ if (recording) model.resize() else exitApplication() }, state, visible = !model.small, title = "proveit", icon = icon, undecorated = true) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(800, 507) }
             LaunchedEffect(raise, model.small) { if (!model.small) { window.toFront(); window.requestFocus() } }
             LaunchedEffect(Unit) {
-                val home = { model.page == Model.Page.Start }
+                val home = { model.page == Page.Start }
                 model.people.refresh(home)
                 window.addWindowFocusListener(object : java.awt.event.WindowAdapter() { override fun windowGainedFocus(e: java.awt.event.WindowEvent) = model.people.refresh(home) })
             }
@@ -96,31 +98,32 @@ fun main() {
 
 @Composable
 private fun Screen(model: Model) {
-    if (model.page == Model.Page.Start) model.people.news?.let { return NewsScreen(it.first, it.second) { model.people.news = null } }
+    if (model.page == Page.Start) model.people.news?.let { return NewsScreen(it.first, it.second) { model.people.news = null } }
     when (val page = model.page) {
         // Without a portal or GStreamer the screen cannot be filmed, and is not offered.
-        Model.Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (ScreenShare.works) Source.entries else listOf(Source.DESK))
-        Model.Page.Recording -> RecordingScreen(model.face, model) { model.people.group?.let { VoiceWords(model.people, it, Palette.chalk) } }
-        is Model.Page.Leftover -> LeftoverScreen(page.session.length, model.tagName(page.session), model::carryOn, model::endLeftover)
-        is Model.Page.Finished -> Finished(model, page.session)
-        Model.Page.Friends -> FriendsScreen(model)
-        Model.Page.AddFriend -> AddFriendScreen(model)
-        Model.Page.NewGroup -> NewGroupScreen(model)
-        Model.Page.Settings -> SettingsScreen(model)
-        is Model.Page.Someone -> SomeoneScreen(model, page.id)
-        is Model.Page.Group -> GroupScreen(model, page.id)
-        is Model.Page.Shared -> SharedScreen(model, page.id)
-        is Model.Page.Audience -> AudienceScreen(model, page.session)
-        is Model.Page.Report -> ReportScreen(model, page.user, page.share)
-        is Model.Page.Together -> TogetherScreen(model, page.group)
-        is Model.Page.Waiting -> WaitingScreen(model, page.group)
-        Model.Page.Countdown -> CountdownScreen(model)
-        Model.Page.History -> HistoryScreen(model.sessions, model.period, model.offset, model.files, object : HistoryActions {
+        Page.Start -> StartScreen(model.choice, model.tags, model.preview, model, if (ScreenShare.works) Source.entries else listOf(Source.DESK))
+        Page.Recording -> RecordingScreen(model.face, model) { model.people.group?.let { VoiceWords(model.people, it, Palette.chalk) } }
+        is Page.Leftover -> LeftoverScreen(page.session.length, model.tagName(page.session), model::carryOn, model::endLeftover)
+        is Page.Finished -> Finished(model, page.session)
+        Page.Friends -> FriendsScreen(model)
+        Page.AddFriend -> AddFriendScreen(model)
+        Page.NewGroup -> NewGroupScreen(model)
+        Page.Settings -> SettingsScreen(model)
+        is Page.Someone -> SomeoneScreen(model, page.id)
+        is Page.Group -> GroupScreen(model, page.id)
+        is Page.Shared -> SharedScreen(model, page.id)
+        is Page.Audience -> AudienceScreen(model, page.session)
+        is Page.Report -> ReportScreen(model, page.user, page.share)
+        is Page.Together -> TogetherScreen(model, page.group)
+        is Page.Waiting -> WaitingScreen(model, page.group)
+        Page.Countdown -> CountdownScreen(model)
+        Page.Look, Page.Remind, is Page.Card -> {} // only on a phone
+        Page.History -> HistoryScreen(model.sessions, model.period, model.offset, model.files, object : HistoryActions {
             override fun show(period: Period, offset: Int) { model.period = period; model.offset = offset }
             override fun open(day: LocalDate) = model.open(day)
             override fun back() = model.home()
         })
-        is Model.Page.Day -> {
+        is Page.Day -> {
             val sessions = model.sessions.filter { it.day == page.day.toString() }
             LaunchedEffect(page) { sessions.forEach { model.look(it.id) } }
             DayScreen(page.day, sessions, model.tags, model.files, object : DayActions {
@@ -130,8 +133,8 @@ private fun Screen(model: Model) {
                 override fun saveVideo(s: Session) = model.saveVideo(s)
                 override fun retag(s: Session, tag: String?) = model.retag(s, tag)
                 override fun delete(s: Session) = model.delete(s)
-                override fun back() = model.backToHistory()
-                override val send get() = if (model.people.signedIn) { s: Session -> model.go(Model.Page.Audience(s)) } else null
+                override fun back() = model.back()
+                override val send get() = if (model.people.signedIn) { s: Session -> model.go(Page.Audience(s)) } else null
             })
         }
     }
@@ -143,15 +146,15 @@ private fun Finished(model: Model, session: Session) {
     var saved by remember(session.id) { mutableStateOf("save video") }
     var shared by remember(session.id) { mutableStateOf("share") }
     val video = model.video(session.id)
-    val note = when (video) { Model.Video.Making -> "making video"; Model.Video.Failed -> "video failed"; else -> null }
-    FinishedScreen(session.length, model.tagName(session), (video as? Model.Video.Ready)?.seconds, note, object : FinishedActions {
+    val note = when (video) { Video.Making -> "making video"; Video.Failed -> "video failed"; else -> null }
+    FinishedScreen(session.length, model.tagName(session), (video as? Video.Ready)?.seconds, note, object : FinishedActions {
         override fun share() { shared = if (model.copyVideo(session)) "copied" else "not copied" }
         override fun saveVideo() { saved = if (model.saveVideo(session)) "saved" else "not saved" }
         override fun done() = model.history()
         override fun play() { playing = !playing }
         override val shareWord get() = shared
         override val saveWord get() = saved
-        override val send get() = if (model.people.signedIn) { { model.go(Model.Page.Audience(session)) } } else null
+        override val send get() = if (model.people.signedIn) { { model.go(Page.Audience(session)) } } else null
     }) { Footage(picture(model.files.still(session.id), version = video), model.files.video(session.id), playing, { playing = false }, it) }
 }
 

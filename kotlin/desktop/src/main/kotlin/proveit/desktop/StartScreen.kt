@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,25 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import kotlinx.serialization.Serializable
 import proveit.Plan
 import proveit.Tag
-
-@Serializable enum class Source { DESK, SCREEN }
-
-/** What is picked on the start screen. Remembered for next time. */
-@Serializable
-data class Choice(
-    val mode: Plan.Mode = Plan.Mode.STOPWATCH, val tag: String? = null, val timer: Int = 50, val work: Int = 25, val rest: Int = 5,
-    /** The screen is never filmed unless somebody picks it: it can show messages and passwords. */
-    val film: Source = Source.DESK,
-) {
-    val plan get() = when (mode) {
-        Plan.Mode.STOPWATCH -> Plan.stopwatch
-        Plan.Mode.TIMER -> Plan.timer(timer)
-        Plan.Mode.POMODORO -> Plan.pomodoro(work, rest)
-    }
-}
 
 /** Everything one can do on the start screen. */
 interface StartActions {

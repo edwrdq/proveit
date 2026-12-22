@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File

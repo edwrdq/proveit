@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

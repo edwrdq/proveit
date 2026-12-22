@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBusInterface

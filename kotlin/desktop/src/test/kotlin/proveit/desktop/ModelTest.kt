@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import java.nio.file.Files as Disk
@@ -29,7 +30,7 @@ class ModelTest {
         wait("a picture") { m.preview != null }
         m.addTag("chem")
         m.start()
-        assertEquals(Model.Page.Recording, m.page)
+        assertEquals(Page.Recording, m.page)
         pass(60, m)
         assertEquals("01", m.face.minutes)
         m.pauseOrResume(); pass(600, m); m.pauseOrResume()
@@ -37,10 +38,10 @@ class ModelTest {
         pass(30, m)
         assertEquals(19, m.files.frames(m.lastID()).list()!!.size) // and the filming: slots 0 to 18
         m.end()
-        val s = (m.page as Model.Page.Finished).session
+        val s = (m.page as Page.Finished).session
         assertEquals(90.0, s.length)
         assertEquals("chem", m.tagName(s))
-        wait("the video") { m.video(s.id) is Model.Video.Ready }
+        wait("the video") { m.video(s.id) is Video.Ready }
         assertTrue(m.files.video(s.id).exists() && !m.files.frames(s.id).exists())
         assertEquals("chem", launch().choice.let { c -> m.tags.first { it.id == c.tag }.name }) // remembered
         m.delete(s)
@@ -56,9 +57,9 @@ class ModelTest {
         m.start()
         m.resize()
         assertTrue(m.small)
-        pass(59, m); assertEquals(Model.Page.Recording, m.page)
+        pass(59, m); assertEquals(Page.Recording, m.page)
         pass(30, m)
-        assertEquals(60.0, (m.page as Model.Page.Finished).session.length)
+        assertEquals(60.0, (m.page as Page.Finished).session.length)
         assertFalse(m.small)
         assertEquals(1, said)
     }
@@ -72,21 +73,21 @@ class ModelTest {
         first.lookAway()
         val second = launch()
         second.look(false)
-        val left = assertIs<Model.Page.Leftover>(second.page)
+        val left = assertIs<Page.Leftover>(second.page)
         assertEquals(40.0, left.session.length, 5.0)
         second.carryOn(); second.look(false); Thread.sleep(1500); pass(10, second)
         assertEquals("1", second.face.hours) // the clock never stopped
         assertTrue(second.files.frames(left.session.id).list()!!.size > frames)
         second.end()
-        wait("the video") { second.video(left.session.id) is Model.Video.Ready }
+        wait("the video") { second.video(left.session.id) is Video.Ready }
     }
 
     @Test fun aSessionWithoutACameraStillCounts() {
         val m = launch()
         m.start(); pass(120, m); m.end()
-        val s = (m.page as Model.Page.Finished).session
+        val s = (m.page as Page.Finished).session
         assertEquals(120.0, s.length)
-        wait("the answer") { m.video(s.id) == Model.Video.None }
+        wait("the answer") { m.video(s.id) == Video.None }
     }
 
     @Test fun offMeansOff() {

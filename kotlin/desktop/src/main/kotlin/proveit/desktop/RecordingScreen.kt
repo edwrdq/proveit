@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -13,9 +14,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** What a running session shows. */
-data class Face(val hours: String, val minutes: String, val tag: String?, val paused: Boolean = false, val onBreak: Boolean = false)
 
 interface RecordingActions {
     fun pauseOrResume()

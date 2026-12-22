@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import dev.onvoid.webrtc.*
 import dev.onvoid.webrtc.media.MediaStreamTrack
 import dev.onvoid.webrtc.media.audio.*

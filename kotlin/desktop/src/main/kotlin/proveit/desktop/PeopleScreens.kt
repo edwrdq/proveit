@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +21,7 @@ import proveit.Server
 import proveit.ServerError
 import proveit.Session
 import proveit.Words as Times
-import proveit.desktop.Model.Page as P
+import proveit.ui.Page as P
 
 /** Asks the server again while a page is open. */
 @Composable
@@ -36,7 +37,7 @@ fun FriendsScreen(model: Model) {
     else if (me != null && me.username.isEmpty()) PeoplePage("your name", model::back) {
         Entry("username", "take it") { people.account.change(buildJsonObject { put("username", it) }) }
         Words("by taking it you accept the rules: be kind, film only yourself, nothing indecent", 22)
-        PageWord("rules") { people.open("rules") }
+        PageWord("rules") { model.web("rules") }
     } else Friends(model)
 }
 
@@ -55,7 +56,7 @@ private fun SignIn(model: Model) {
         PageWord("another email") { asked = null }
     } else PeoplePage("sign in", model::back) {
         Entry("email", "send code") { asked = it to account.requestCode(it) }
-        Flow { PageWord("rules") { people.open("rules") }; PageWord("privacy") { people.open("privacy") }; PageWord("server") { typingServer = true } }
+        Flow { PageWord("rules") { model.web("rules") }; PageWord("privacy") { model.web("privacy") }; PageWord("server") { typingServer = true } }
     }
 }
 
@@ -263,8 +264,8 @@ fun SettingsScreen(model: Model) {
                 PageWord("rename") { renaming = true }
                 var saved by remember { mutableStateOf(false) }
                 ActionWord(if (saved) "in downloads" else "export") { model.export(); saved = true }
-                PageWord("rules") { people.open("rules") }
-                PageWord("privacy") { people.open("privacy") }
+                PageWord("rules") { model.web("rules") }
+                PageWord("privacy") { model.web("privacy") }
                 ActionWord("sign out", "really sign out") { account.signOut(); model.home() }
                 // Deletes what is on the server. Sessions on this computer stay.
                 ActionWord("delete account", "delete the account, shares and backups") { account.deleteAccount(); model.home() }

@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
@@ -35,6 +36,7 @@ private object Nothing : StartActions, RecordingActions, FinishedActions {
 
 /** Draws screens into build/pictures, to look at next to design/screens. */
 class PicturesTest {
+    init { loadType() }
     private fun draw(name: String, width: Int = 1200, height: Int = 760, screen: @Composable () -> Unit) {
         val scene = ImageComposeScene(width, height, Density(1f)) { CompositionLocalProvider(LocalStill provides true) { screen() } }
         val file = File(System.getProperty("pictures"), "$name.png").apply { parentFile.mkdirs() }
@@ -73,7 +75,7 @@ class PicturesTest {
         override fun open(day: LocalDate) {}
         override fun back() {}
         override fun tagName(s: Session) = if (s.tagID != null) "chem" else null
-        override fun video(s: Session) = if (s.id == "s20") Model.Video.None else Model.Video.Ready(34)
+        override fun video(s: Session) = if (s.id == "s20") Video.None else Video.Ready(34)
         override fun share(s: Session) = true
         override fun saveVideo(s: Session) = true
         override fun retag(s: Session, tag: String?) {}

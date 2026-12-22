@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -55,86 +56,6 @@ fun PeoplePage(title: String, back: () -> Unit, backWord: String = "back", right
 @Composable
 fun Flow(modifier: Modifier = Modifier, content: @Composable () -> Unit) = FlowRow(modifier, Arrangement.spacedBy(34.u), Arrangement.spacedBy(4.u)) { content() }
 
-private fun words(e: Throwable) = (e as? ServerError)?.message ?: "did not work"
-
-/** Runs something that waits for the server, away from the screen. Says what went wrong, or null. */
-private suspend fun attempt(work: () -> Unit): String? = withContext(Dispatchers.IO) { runCatching(work).exceptionOrNull()?.let(::words) }
-
-/** A word that does something. [asks] wants a second click and says so by changing the word, instead of opening a popup. */
-@Composable
-fun ActionWord(word: String, asks: String? = null, size: Int = 26, underline: Boolean = false, modifier: Modifier = Modifier, picked: Boolean? = null, act: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var asking by remember { mutableStateOf(false) }
-    var working by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    val shown = problem ?: if (asking) asks ?: word else word
-    Press(shown, {
-        if (asks != null && !asking) { asking = true; problem = null; return@Press }
-        if (working) return@Press
-        working = true
-        scope.launch { problem = attempt(act); working = false; asking = false }
-    }, modifier, picked) { Words(shown, size, underline = underline) }
-}
-
-/** A word that only turns to another page. */
-@Composable
-fun PageWord(word: String, size: Int = 26, underline: Boolean = false, go: () -> Unit) = Press(word, go) { Words(word, size, underline = underline) }
-
-/** The ink button. What went wrong stands next to it. */
-@Composable
-fun SolidWord(word: String, enabled: Boolean = true, act: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var working by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.u)) {
-        Press(word, { if (enabled && !working) { working = true; scope.launch { problem = attempt(act); working = false } } }, Modifier.background(Palette.ink).height(56.u).padding(horizontal = 32.u)) {
-            Words(if (working) "wait" else word, 24, Modifier.align(Alignment.Center), color = Palette.paper)
-        }
-        problem?.let { Words(it, 22) }
-    }
-}
-
-/** One line to type in, underlined, with the word that sends it. */
-@Composable
-fun Entry(hint: String, send: String, start: String = "", digits: Boolean = false, act: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var text by remember { mutableStateOf(start) }
-    var working by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    fun go() {
-        val value = text.trim()
-        if (value.isEmpty() || working) return
-        working = true
-        scope.launch { problem = attempt { act(value) }; working = false }
-    }
-    Column {
-        Words(hint, 22)
-        val thick = 2.u; val ink = Palette.ink
-        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(ink, ink.copy(alpha = .15f))) {
-            BasicTextField(text, { text = if (digits) it.filter(Char::isDigit).take(8) else it.take(200) },
-                Modifier.width(440.u).drawBehind { drawLine(ink, Offset(0f, size.height), Offset(size.width, size.height), thick.toPx()) }.semantics { contentDescription = hint }
-                    .focusRequester(focus)
-                    .onPreviewKeyEvent { (it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.NumPadEnter)).also { enter -> if (enter) go() } },
-                singleLine = true, cursorBrush = SolidColor(ink), textStyle = wordStyle(28))
-        }
-        Row(Modifier.padding(top = 20.u), Arrangement.spacedBy(20.u), Alignment.CenterVertically) {
-            Press(send, ::go, Modifier.background(ink).height(56.u).padding(horizontal = 32.u)) { Words(if (working) "wait" else send, 24, Modifier.align(Alignment.Center), color = Palette.paper) }
-            problem?.let { Words(it, 22) }
-        }
-    }
-}
-
-/** `voice`, circled while it is on, and `mute` next to it. */
-@Composable
-fun VoiceWords(people: People, group: String, color: androidx.compose.ui.graphics.Color = Palette.ink, size: Int = 26) = Row(horizontalArrangement = Arrangement.spacedBy(34.u)) {
-    val on = people.voiceOn
-    Press("voice", { people.voice.toggle(group) }, Modifier.penCircle(on, PenSize.SMALL, 1, color), on) { Words("voice", size, color = color) }
-    if (on) { val word = if (people.muted) "unmute" else "mute"; Press(word, people.voice::mute) { Words(word, size, color = color) } }
-    people.voiceProblem?.let { Words(it, 22, color = color) }
-}
-
 /** The still of something shared. It is kept in memory only. */
 @Composable
 fun remoteStill(people: People, share: String): ImageBitmap? = produceState<ImageBitmap?>(null, share) {
@@ -148,7 +69,7 @@ fun Shares(model: Model, shares: List<Feed.Share>, byName: Boolean = true) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 26.u, bottom = 26.u), verticalArrangement = Arrangement.spacedBy(16.u), horizontalAlignment = Alignment.End) {
         items(shares, { it.id }) { s ->
             val name = if (byName) s.by.username else runCatching { LocalDate.parse(s.day).format(DateTimeFormatter.ofPattern("d MMM")).lowercase() }.getOrDefault("")
-            Press("$name, ${Times.length(s.length)}", { model.go(Model.Page.Shared(s.id)) }) {
+            Press("$name, ${Times.length(s.length)}", { model.go(Page.Shared(s.id)) }) {
                 Row(Modifier.height(104.u), Arrangement.spacedBy(22.u), Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.End) { Big(name, 44, 44); Big(Times.length(s.length), 44, 44) }
                     val still = remoteStill(model.people, s.id)

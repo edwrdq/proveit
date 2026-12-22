@@ -9,6 +9,9 @@ plugins {
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
+// Design, model and people, the same source files as in the Android app.
+kotlin.sourceSets.main { kotlin.srcDir("../ui") }
+
 // Fonts, wordmark and pen circles are the same files that the iPhone app uses.
 sourceSets.main { resources { srcDir("../../ios/Fonts"); srcDir("../../design"); srcDir("../../ios/App/Assets.xcassets/AppIcon.appiconset"); exclude("screens/**", "Contents.json") } }
 

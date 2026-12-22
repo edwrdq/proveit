@@ -1,5 +1,6 @@
 package proveit.desktop
 
+import proveit.ui.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
@@ -10,10 +11,11 @@ import java.time.ZoneId
 import java.nio.file.Files as Disk
 import kotlin.test.*
 import proveit.*
-import proveit.desktop.Model.Page as P
+import proveit.ui.Page as P
 
 /** Draws the pages between people, in the light and in the dark, with made-up friends. */
 class PeoplePicturesTest {
+    init { loadType() }
     private val root = Disk.createTempDirectory("proveit-pictures").toFile()
     private val store = Files(root).let { Store(BundledSQLiteDriver(), it.database.path) }
     private val nothing = object : Eye { override fun open(again: Boolean): List<List<String>>? = null }

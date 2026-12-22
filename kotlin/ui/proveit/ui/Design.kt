@@ -1,4 +1,4 @@
-package proveit.desktop
+package proveit.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -58,12 +57,15 @@ object Palette {
 /** True where nothing should move: with reduced motion, and in the pictures the tests draw. */
 val LocalStill = staticCompositionLocalOf { false }
 
-/** One design pixel. The designs are 1200 x 760, and everything grows with the window. */
+/** One design pixel. The designs are 1200 x 760, or 390 x 844 for a phone, and everything grows with the screen. */
 val LocalUnit = staticCompositionLocalOf { 1.dp }
 val Number.u: Dp @Composable get() = LocalUnit.current * toFloat()
 
-private val extraCondensed = FontFamily(Font("SofiaSansExtraCondensed-ExtraBold.ttf", FontWeight.ExtraBold))
-private val sofia = FontFamily(Font("SofiaSans-Bold.ttf", FontWeight.Bold), Font("SofiaSans-Medium.ttf", FontWeight.Medium))
+/** The two typefaces of the design. Every system loads them its own way, and sets them before the first screen. */
+object Type { lateinit var big: FontFamily; lateinit var words: FontFamily }
+
+/** How much bigger than designed somebody wants to read [Words]. [Big] already fills the screen. */
+val LocalTextScale = staticCompositionLocalOf { 1f }
 
 @Composable private fun Dp.text(): TextUnit = with(LocalDensity.current) { toSp() }
 private val LocalDensity get() = androidx.compose.ui.platform.LocalDensity
@@ -82,25 +84,27 @@ fun Big(text: String, size: Number, line: Number, modifier: Modifier = Modifier,
         val letters = measurable.measure(limits.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val h = high.roundToPx()
         layout(letters.width, h) { letters.place(0, (h - letters.height) / 2) }
-    }, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = extraCondensed,
+    }, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = Type.big,
         letterSpacing = spacing.em, lineHeight = line.u.text(), lineHeightStyle = evenLines))
 }
 
 /** Everything that is not big. */
 @Composable
-fun Words(text: String, size: Number, modifier: Modifier = Modifier, line: Number = 44, color: Color = Palette.ink, underline: Boolean = false) {
+fun Words(text: String, size: Number, modifier: Modifier = Modifier, line: Number = 44, color: Color = Palette.ink, underline: Boolean = false, wrap: Boolean = false) {
+    val scale = LocalTextScale.current
+    @Suppress("NAME_SHADOWING") val size = size.toFloat() * scale; @Suppress("NAME_SHADOWING") val line = line.toFloat() * scale
     val gap = 5.u; val thick = 2.u
-    val base = size.toFloat().u
+    val base = size.u
     BasicText(text, if (!underline) modifier else modifier.drawBehind {
         // The letters stand a third of their size below the middle of the line.
         val y = this.size.height / 2 + base.toPx() * 0.33f + gap.toPx()
         drawLine(color, Offset(0f, y), Offset(this.size.width, y), thick.toPx())
-    }, maxLines = 1, softWrap = false, style = TextStyle(color, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = line.u.text(), lineHeightStyle = evenLines))
+    }, maxLines = if (wrap) Int.MAX_VALUE else 1, softWrap = wrap, style = TextStyle(color, size.u.text(), FontWeight.Bold, fontFamily = Type.words, lineHeight = line.u.text(), lineHeightStyle = evenLines))
 }
 
 /** The type of [Words], for something that is typed. */
 @Composable
-fun wordStyle(size: Number) = TextStyle(Palette.ink, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = 44.u.text(), lineHeightStyle = evenLines)
+fun wordStyle(size: Number) = TextStyle(Palette.ink, (size.toFloat() * LocalTextScale.current).u.text(), FontWeight.Bold, fontFamily = Type.words, lineHeight = (44 * LocalTextScale.current).u.text(), lineHeightStyle = evenLines)
 
 /** Something to press that is only its own words: no box and no shade. */
 @Composable
@@ -218,4 +222,13 @@ fun Field(label: String, start: String, size: Number, modifier: Modifier = Modif
             },
         singleLine = true, cursorBrush = SolidColor(Palette.ink),
         textStyle = wordStyle(size)) }
+}
+
+/** The handwritten ??? of a day with nothing. */
+@Composable
+fun QuestionMarks(modifier: Modifier) = Canvas(modifier) {
+    val scale = size.height / 246f
+    drawContext.transform.scale(scale, scale, Offset.Zero)
+    drawContext.transform.translate(-795f, -52f)
+    for (path in questionMarks) pen(path, 1f, Palette.ink, 15f)
 }
