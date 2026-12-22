@@ -33,7 +33,12 @@ struct StartView: View {
                     Spacer()
                     LinkWord("history", size: 20) { model.path.append(.history) }
                         .overlay(alignment: .topTrailing) {
-                            LinkWord("friends", size: 20) { model.path.append(.friends) }.fixedSize().offset(y: 40 * u)
+                            // Below `history`, however tall that is.
+                            VStack(alignment: .trailing, spacing: -4 * u) {
+                                LinkWord("history", size: 20) {}.hidden()
+                                LinkWord("friends", size: 20) { model.path.append(.friends) }
+                            }
+                            .fixedSize()
                         }
                 }
                 .padding(.horizontal, 26 * u)

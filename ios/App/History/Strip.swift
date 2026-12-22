@@ -12,9 +12,9 @@ struct Strip: View {
     @State private var image: CGImage?
 
     var body: some View {
-        ZStack {
-            Palette.ink
-            if let image { Image(decorative: image, scale: scale) }
+        Group {
+            // Resizable, so that no hair of ink shows where sizes were rounded.
+            if let image { Image(decorative: image, scale: scale).resizable() } else { Palette.ink }
         }
         .frame(width: size.width, height: size.height)
         .clipped()

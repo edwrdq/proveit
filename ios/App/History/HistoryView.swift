@@ -24,7 +24,7 @@ struct HistoryView: View {
                         .fixedSize()
                         .accessibilityAddTraits(period == p ? .isSelected : [])
                     }
-                    Spacer(minLength: 0)
+                } last: {
                     LinkWord("back", size: 22 * u) { model.path.removeLast() }.fixedSize()
                 }
                 .padding(.leading, 40 * u)

@@ -35,16 +35,24 @@ extension View {
     }
 }
 
-/// Words in a row at their full size. With very large text they do not fit, and
-/// go on to a second line instead of shrinking.
-struct WordRow<Content: View>: View {
+/// Words in a row at their full size, and one more at the right edge. With very
+/// large text they do not fit, and go on to a second line instead of shrinking.
+struct WordRow<Words: View, Last: View>: View {
     let spacing: CGFloat
-    @ViewBuilder let content: Content
+    @ViewBuilder let words: Words
+    @ViewBuilder let last: Last
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: spacing) { content }
-            Flow(across: spacing, down: 0) { content }
+            HStack(spacing: 0) {
+                HStack(spacing: spacing) { words }
+                Spacer(minLength: 12)
+                last
+            }
+            Flow(across: spacing, down: 6) {
+                words
+                last
+            }
         }
     }
 }

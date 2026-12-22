@@ -30,7 +30,10 @@ struct RootView: View {
         ZStack {
             screen($model.path)
         }
-        .fullScreenCover(item: $model.sharing) { ShareView(session: $0) }
+        // Text follows the size set in iOS up to 1.65 times, which makes the smallest
+        // words here 33 points. Beyond that single words no longer fit the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .fullScreenCover(item: $model.sharing) { ShareView(session: $0).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
         .fullScreenCover(isPresented: $model.showsNews) {
             NewsView(nudges: model.news.nudges, kudos: model.news.kudos) { model.showsNews = false }
         }

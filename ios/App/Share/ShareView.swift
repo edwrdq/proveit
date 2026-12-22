@@ -32,12 +32,14 @@ struct ShareView: View {
                 WordRow(spacing: 28 * u) {
                     pick("tall", 0, shape == .tall, u) { shape = .tall }
                     pick("square", 1, shape == .square, u) { shape = .square }
+                } last: {
+                    EmptyView()
                 }
                 .padding(.leading, 14 * u)
                 WordRow(spacing: 28 * u) {
                     pick("picture", 2, !moving, u) { moving = false }
                     if model.maker.state(session.id) == .ready { pick("video", 3, moving, u) { moving = true } }
-                    Spacer(minLength: 0)
+                } last: {
                     Button { Task { await send() } } label: {
                         Text(working ? "wait" : "share").solidButton(u)
                     }

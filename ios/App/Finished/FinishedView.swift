@@ -31,6 +31,7 @@ struct FinishedView: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge) // three words have to fit
                 .padding(.horizontal, 26 * u)
                 .padding(.bottom, 32 * u)
             }

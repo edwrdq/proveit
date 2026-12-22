@@ -88,7 +88,7 @@ private struct PeopleView: View {
                     if !feed.friends.isEmpty, model.askAboutWorking {
                         VStack(alignment: .leading, spacing: 4 * u) {
                             BigLines(["show friends", "when you work?"], size: 56, unit: u, width: width - 52 * u)
-                            HStack(spacing: 30 * u) {
+                            Flow(across: 30 * u, down: 0) {
                                 ActionWord("yes", u) { try await model.showWorking(true) }
                                 ActionWord("no", u) { try await model.showWorking(false) }
                             }
@@ -97,7 +97,7 @@ private struct PeopleView: View {
                     ForEach(feed.asking) { person in
                         VStack(alignment: .leading, spacing: 0) {
                             BigLines([person.username], size: 56, unit: u, width: width - 52 * u)
-                            HStack(spacing: 24 * u) {
+                            Flow(across: 24 * u, down: 0) {
                                 ActionWord("add", u) { try await account.act("POST", "/friends/\(person.id)/accept") }
                                 ActionWord("no", u) { try await account.act("DELETE", "/friends/\(person.id)") }
                                 ActionWord("block", u, asks: "really block") { try await account.act("POST", "/blocks", ["user": .string(person.id)]) }
@@ -180,7 +180,7 @@ struct AddFriendView: View {
                         Text("your code").font(.words(22 * u))
                         Text(code).font(.big(80 * u)).textSelection(.enabled)
                             .accessibilityLabel(code.map(String.init).joined(separator: " "))
-                        HStack(spacing: 24 * u) {
+                        Flow(across: 24 * u, down: 0) {
                             if let link = model.link("add/\(code)") {
                                 ShareLink(item: link) { Text("send it").font(.words(24 * u)).frame(minHeight: 44) }
                             }

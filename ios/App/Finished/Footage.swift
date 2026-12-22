@@ -47,6 +47,8 @@ struct Footage: View {
                     Spacer()
                     Wordmark(drawing: .short, height: 56 * unit, color: .white, writes: .always)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 26 * unit)
                 .padding(.bottom, 20 * unit)

@@ -11,7 +11,7 @@ struct SettingsView: View {
         BigPage(title: account.me?.username ?? "me") { u, _ in
             VStack(alignment: .leading, spacing: 26 * u) {
                 if let me = account.me {
-                    Text(me.email).font(.words(22 * u))
+                    Text(me.email).font(.words(22 * u)).lineLimit(1).minimumScaleFactor(0.5)
                     if renaming {
                         Entry(hint: "username", send: "rename", unit: u, start: me.username) {
                             try await account.change(["username": .string($0)])
