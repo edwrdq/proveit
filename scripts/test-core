@@ -9,5 +9,6 @@ RUN apt-get update -qq && apt-get install -y -qq libsqlite3-dev >/dev/null
 D
 mkdir -p build/core
 # Runs as you, and keeps its build output out of the source folder.
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src/ios/ProveitCore \
+# --network host: so that it can reach a test server on this computer.
+docker run --rm --network host -e PROVEIT_TEST_SERVER -e PROVEIT_TEST_TOKEN --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src/ios/ProveitCore \
   "$image" swift test --scratch-path /src/build/core "$@"

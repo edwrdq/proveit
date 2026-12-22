@@ -56,9 +56,10 @@ public final class Store: @unchecked Sendable {
     deinit { sqlite3_close_v2(db) }
 
     // MARK: sessions
+    // A record this version cannot read, made by a newer app, is left alone.
 
     public func sessions() throws -> [Session] {
-        try all(.session).map { try decode(Session.self, $0) }.sorted { $0.startedAt < $1.startedAt }
+        try all(.session).compactMap { try? decode(Session.self, $0) }.sorted { $0.startedAt < $1.startedAt }
     }
 
     public func session(_ id: String) throws -> Session? {
@@ -77,7 +78,7 @@ public final class Store: @unchecked Sendable {
 
     /// Tags that can be picked, oldest first.
     public func tags() throws -> [Tag] {
-        try all(.tag).map { try decode(Tag.self, $0) }
+        try all(.tag).compactMap { try? decode(Tag.self, $0) }
             .sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
     }
 
@@ -165,6 +166,25 @@ public final class Store: @unchecked Sendable {
             """,
             [.text(r.kind.rawValue), .text(r.id), .blob(r.body),
              .real(r.changedAt.timeIntervalSince1970), .int(r.deleted ? 1 : 0)])
+    }
+
+    /// Two devices can each make a tag called "chem" before they meet. The older
+    /// one stays, and sessions of the other move over. Every device picks the same.
+    public func mergeTags(now: Date) throws {
+        try transaction {
+            var kept: [String: String] = [:], moved: [String: String] = [:]
+            for tag in try tags() { // oldest first
+                let name = tag.name.lowercased()
+                if let first = kept[name] { moved[tag.id] = first } else { kept[name] = tag.id }
+            }
+            guard !moved.isEmpty else { return }
+            for var session in try sessions() {
+                guard let old = session.tagID, let new = moved[old] else { continue }
+                session.tagID = new
+                try save(session, now: now)
+            }
+            for id in moved.keys { try deleteTag(id, now: now) }
+        }
     }
 
     /// Everything goes up again, for example after signing in to another server.
