@@ -74,7 +74,7 @@ open; shot "13-carry-on"
 # Without a stand-in: this computer has no webcam, and the list must not break.
 Stop-Process -Name proveit -Force; Start-Sleep 1; Remove-Item Env:PROVEIT_CAMERA; Remove-Item -Recurse -Force $data
 open; [System.Windows.Forms.SendKeys]::SendWait(" "); $r = rect
-$x = $r.Right - $r.Left; press ($x - 65) 20 40 1500; shot "14-maximized"; $m = rect
+$x = $r.Right - $r.Left; press ($x - 69) 20 40 1500; shot "14-maximized"; $m = rect
 check "maximized leaves the taskbar: $($m.Left) $($m.Top) $($m.Right) $($m.Bottom)" ($m.Bottom -le [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom -and $m.Right -eq 1920)
 Stop-Process -Name proveit -Force; Start-Sleep 1
 Get-Content "$out\stderr.txt" -ErrorAction SilentlyContinue | Select-Object -First 20

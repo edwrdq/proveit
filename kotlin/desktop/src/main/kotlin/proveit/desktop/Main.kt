@@ -173,7 +173,7 @@ private fun WindowScope.TopStrip(state: WindowState, color: Color, close: () -> 
             if (t - last < 350) { last = 0; resize() } else last = t
         }
     }) { Box(Modifier.fillMaxSize()) }
-    Row(Modifier.align(Alignment.TopEnd).padding(end = 8.dp)) {
+    Row(Modifier.align(Alignment.TopEnd).padding(end = if (windows) 0.dp else 8.dp)) { // Windows has them wider, up to the edge
         val line = 1.6f
         Button("minimize", { state.isMinimized = true }) { drawLine(color, Offset(2f, 7f), Offset(12f, 7f), line) }
         Button("maximize", { resize() }) { drawRect(color, Offset(2.5f, 2.5f), Size(9f, 9f), style = Stroke(line)) }
@@ -182,6 +182,6 @@ private fun WindowScope.TopStrip(state: WindowState, color: Color, close: () -> 
 }
 
 @Composable
-private fun Button(label: String, click: () -> Unit, draw: DrawScope.() -> Unit) = Press(label, click, Modifier.size(38.dp, 40.dp)) {
+private fun Button(label: String, click: () -> Unit, draw: DrawScope.() -> Unit) = Press(label, click, Modifier.size(if (windows) 46.dp else 38.dp, 40.dp)) {
     Canvas(Modifier.align(Alignment.Center).size(14.dp)) { drawContext.transform.scale(density, density, Offset.Zero); draw() }
 }
