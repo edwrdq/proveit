@@ -9,6 +9,12 @@ public struct ServerError: Error, Equatable, Sendable {
     /// Lowercase and short, as the server sends it. Fit to be shown.
     public let message: String
 
+    // Without this, only code inside this package could make one.
+    public init(status: Int, message: String) {
+        self.status = status
+        self.message = message
+    }
+
     public var isOffline: Bool { status == 0 }
     public var isSignedOut: Bool { status == 401 }
 }
