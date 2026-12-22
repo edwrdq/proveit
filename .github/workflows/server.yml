@@ -1,0 +1,27 @@
+name: server
+on:
+  push:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      # The version and checksum are in the Dockerfile, so the tests run what the server runs.
+      - name: get PocketBase
+        run: |
+          docker build --target get -t pocketbase-get server
+          id=$(docker create pocketbase-get) && docker cp "$id:/get/pocketbase" "$RUNNER_TEMP/pocketbase"
+          docker pull -q chrislusf/seaweedfs:latest # the pretend S3 storage
+      - run: server/test/run
+        env:
+          POCKETBASE: ${{ runner.temp }}/pocketbase
+          TEST_SECONDS: 300
