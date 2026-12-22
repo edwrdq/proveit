@@ -52,6 +52,7 @@ struct Demo {
         case "recording", "dimmed": model.show(.recording, face: .init(hours: "1", minutes: "24"))
         case "paused": model.show(.recording, face: .init(hours: "12", minutes: "59", paused: true))
         case "finished": model.show(.finished(last!))
+        case "share": model.show(.finished(last!)); model.sharing = last
         case "leftover": model.show(.leftover(last!))
         case "history", "month", "all": model.path = [.history]
         case "day": model.path = [.history, .day(last!.day)]

@@ -10,7 +10,7 @@ mkdir -p "$out"
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
-for screen in start look recording dimmed paused finished leftover history month all day; do
+for screen in start look recording dimmed paused finished leftover history month all day share; do
   xcrun simctl launch --terminate-running-process "$device" $id -demo $screen "$images" >/dev/null
   sleep 5 # the wordmark takes about 3 seconds to write itself
   xcrun simctl io "$device" screenshot "$out/$screen.png" 2>/dev/null

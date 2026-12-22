@@ -23,9 +23,17 @@ struct RootView: View {
         // Bindable gives $model.path, a two-way reference the stack can change
         // when somebody swipes back.
         @Bindable var model = model
+        ZStack {
+            screen($model.path)
+        }
+        .fullScreenCover(item: $model.sharing) { ShareView(session: $0) }
+    }
+
+    @ViewBuilder // lets a function return different views from a switch
+    private func screen(_ path: Binding<[Page]>) -> some View {
         switch model.stage {
         case .home:
-            NavigationStack(path: $model.path) {
+            NavigationStack(path: path) {
                 StartView()
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Page.self) { page in

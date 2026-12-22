@@ -1,0 +1,234 @@
+// Accounts and sharing, with a friend, a group member and a stranger.
+import assert from "node:assert/strict"
+import { after, before, test } from "node:test"
+import { sleep, world } from "./world.mjs"
+
+let w, ann, ben, cat, dan // ann shares; ben is a friend, cat is in the group, dan is a stranger
+const video = Buffer.alloc(200_000, 7), still = Buffer.alloc(9_000, 8)
+const id = () => Array.from({ length: 15 }, () => "abcdefghij0123456789"[Math.floor(Math.random() * 20)]).join("")
+
+async function befriend(a, b) {
+  assert.equal((await a.call("POST", "/friends", { code: b.code })).body.state, "asked")
+  assert.equal((await b.call("POST", `/friends/${a.id}/accept`)).status, 204)
+}
+async function share(who, to) {
+  const session = to.session || id()
+  const made = await who.call("POST", "/shares", { session, friends: [], groups: [], tag: "chem", length: 5040, startedAt: Date.now(), day: "2026-12-21", videoBytes: video.length, stillBytes: still.length, ...to })
+  assert.equal(made.status, 200, JSON.stringify(made))
+  if (!made.body.ready) {
+    for (const [part, data] of [["video", video], ["still", still]]) {
+      const { url, headers } = made.body[part]
+      const put = await fetch(url, { method: "PUT", headers: { "Content-Type": headers["Content-Type"] }, body: data })
+      assert.equal(put.status, 200, await put.text())
+    }
+    assert.equal((await who.call("POST", `/shares/${made.body.id}/ready`)).status, 204)
+  }
+  return { id: made.body.id, session }
+}
+const links = (who, s) => who.call("GET", `/shares/${s.id}/links`)
+const sees = async (who, s) => {
+  const feed = (await who.call("GET", "/feed")).body.shares.some((x) => x.id === s.id)
+  const link = (await links(who, s)).status === 200
+  assert.equal(feed, link, "the feed and the links disagree")
+  return link
+}
+
+before(async () => {
+  w = await world({ PROVEIT_LINK_MINUTES: "0.05", PROVEIT_MAX_TOTAL_MB: "3", PROVEIT_BLOCKED_WORDS: "badword" })
+  ;[ann, ben, cat, dan] = await Promise.all(["ann", "ben", "cat", "dan"].map(w.person))
+  await befriend(ann, ben)
+})
+after(() => w?.stop())
+
+test("a friend and a group member can watch, a stranger sees nothing", async () => {
+  const g = (await ann.call("POST", "/groups", { name: "library" })).body
+  const code = (await ann.call("GET", "/feed")).body.groups[0].code
+  assert.equal((await cat.call("POST", "/groups/join", { code })).status, 200)
+  const toFriend = await share(ann, { friends: [ben.id] }), toGroup = await share(ann, { groups: [g.id] })
+  assert.deepEqual(await Promise.all([sees(ben, toFriend), sees(cat, toFriend), sees(dan, toFriend)]), [true, false, false])
+  assert.deepEqual(await Promise.all([sees(ben, toGroup), sees(cat, toGroup), sees(dan, toGroup)]), [false, true, false])
+
+  const got = (await links(ben, toFriend)).body
+  assert.deepEqual(Buffer.from(await (await fetch(got.video)).arrayBuffer()), video)
+  assert.deepEqual(Buffer.from(await (await fetch(got.still)).arrayBuffer()), still)
+
+  // The stranger tries everything else.
+  const feed = (await dan.call("GET", "/feed")).body
+  assert.deepEqual([feed.shares, feed.friends, feed.groups, feed.working], [[], [], [], []])
+  for (const [m, p, b] of [["POST", `/shares/${toFriend.id}/kudos`], ["DELETE", `/shares/${toFriend.id}`], ["POST", `/shares/${toFriend.id}/ready`],
+    ["POST", "/reports", { share: toFriend.id }], ["PATCH", `/groups/${g.id}`, { name: "x" }], ["DELETE", `/groups/${g.id}`],
+    ["DELETE", `/groups/${g.id}/members/${cat.id}`], ["POST", "/nudges", { to: ann.id }], ["POST", `/friends/${ann.id}/accept`]]) {
+    assert.equal((await dan.call(m, p, b)).status, 404, `${m} ${p}`)
+  }
+  for (const c of ["shares", "friendships", "groups", "members", "kudos", "nudges", "presence", "blocks", "reports", "trash", "users"]) {
+    for (const who of [dan, null]) {
+      const r = await w.call(who?.token, "GET", `/api/collections/${c}/records`)
+      assert.ok(r.status === 403 || r.body.items.length === 0, `${c} is open`)
+    }
+  }
+  assert.equal((await fetch(got.video.replace(/Signature=.{8}/, "Signature=00000000"))).status, 403)
+  assert.equal((await fetch(got.video.split("?")[0])).status, 403)
+})
+
+test("links expire within minutes", async () => {
+  const s = await share(ann, { friends: [ben.id] }), old = (await links(ben, s)).body // 3 seconds in this test
+  assert.equal((await fetch(old.video)).status, 200)
+  await sleep(4200)
+  assert.equal((await fetch(old.video)).status, 403)
+})
+
+test("unfriending stops links at once, and friends again does not bring old shares back", async () => {
+  const s = await share(ann, { friends: [ben.id] })
+  assert.ok(await sees(ben, s))
+  assert.equal((await ben.call("DELETE", `/friends/${ann.id}`)).status, 204)
+  assert.ok(!await sees(ben, s))
+  await befriend(ann, ben)
+  assert.ok(!await sees(ben, s))
+})
+
+test("leaving, being removed and deleting a group stop links", async () => {
+  const eve = await w.person("eve"), g = (await ann.call("POST", "/groups", { name: "night shift" })).body
+  const code = async () => (await ann.call("GET", "/feed")).body.groups.find((x) => x.id === g.id).code
+  const first = await code()
+  for (const who of [cat, eve]) await who.call("POST", "/groups/join", { code: first })
+  const s = await share(ann, { groups: [g.id] }), hers = await share(cat, { groups: [g.id] })
+  assert.ok(await sees(cat, s) && await sees(eve, s) && await sees(ann, hers))
+  await cat.call("DELETE", `/groups/${g.id}/members/${cat.id}`)
+  assert.ok(!await sees(cat, s))
+  assert.ok(!await sees(ann, hers), "what she shared left with her")
+  await ann.call("DELETE", `/groups/${g.id}/members/${eve.id}`)
+  assert.ok(!await sees(eve, s))
+  assert.equal((await eve.call("POST", "/groups/join", { code: first })).status, 404, "the old code still works")
+  assert.equal((await ann.call("DELETE", `/groups/${g.id}/members/${ann.id}`)).status, 400)
+  await cat.call("POST", "/groups/join", { code: await code() })
+  assert.equal((await ann.call("PATCH", `/groups/${g.id}`, { owner: cat.id, name: "day shift" })).status, 204)
+  assert.equal((await ann.call("DELETE", `/groups/${g.id}`)).status, 404)
+  assert.ok(await sees(cat, s))
+  assert.equal((await cat.call("DELETE", `/groups/${g.id}`)).status, 204)
+  assert.ok(!await sees(cat, s))
+})
+
+test("blocking stops links both ways, also inside a group, and is not announced", async () => {
+  const fay = await w.person("fay"), g = (await cat.call("POST", "/groups", { name: "three" })).body
+  const code = (await cat.call("GET", "/feed")).body.groups.find((x) => x.id === g.id).code
+  for (const who of [ann, fay]) await who.call("POST", "/groups/join", { code })
+  await befriend(ann, fay)
+  const s = await share(ann, { friends: [fay.id], groups: [g.id] }), back = await share(fay, { groups: [g.id] })
+  assert.ok(await sees(fay, s) && await sees(ann, back) && await sees(cat, s))
+  await ann.call("POST", "/blocks", { user: fay.id })
+  assert.ok(!await sees(fay, s) && !await sees(ann, back) && await sees(cat, s))
+  assert.deepEqual(await fay.call("POST", "/friends", { code: ann.code }), { status: 200, body: { state: "asked" } })
+  assert.equal((await ann.call("GET", "/feed")).body.asking.length, 0)
+  await ann.call("DELETE", `/blocks/${fay.id}`)
+  assert.ok(await sees(cat, s))
+})
+
+test("unsharing and deleting the session remove the files", async () => {
+  const a = await share(ann, { friends: [ben.id] }), before = (await w.s3.list("proveit")).length
+  assert.equal((await ann.call("DELETE", `/shares/${a.id}`)).status, 204)
+  assert.ok(!await sees(ben, a))
+  assert.equal((await w.s3.list("proveit")).length, before - 2)
+  const b = await share(ann, { friends: [ben.id] })
+  const row = { id: b.session, owner: ann.id, kind: "session", body: {}, deleted: false }
+  assert.equal((await ann.call("POST", "/api/collections/records/records", row)).status, 200)
+  assert.equal((await ann.call("PATCH", `/api/collections/records/records/${b.session}`, { deleted: true })).status, 200)
+  assert.ok(!await sees(ben, b))
+  assert.equal((await w.s3.list("proveit")).length, before - 2)
+})
+
+test("sizes and the total are enforced", async () => {
+  const gus = await w.person("gus"); await befriend(gus, ben)
+  const ask = (n) => gus.call("POST", "/shares", { session: id(), friends: [ben.id], videoBytes: n, stillBytes: 1000 })
+  assert.equal((await ask(26e6)).status, 400)
+  assert.equal((await ask(0)).status, 400)
+  const ok = await ask(2.9e6)
+  assert.equal(ok.status, 200)
+  assert.equal((await ask(2e5)).body.message.toLowerCase().includes("full"), true)
+  const wrong = await fetch(ok.body.video.url, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: Buffer.alloc(3e6) })
+  assert.equal(wrong.status, 403, "storage took a file of another size")
+  assert.equal((await gus.call("POST", `/shares/${ok.body.id}/ready`)).status, 400)
+  assert.equal((await gus.call("POST", "/shares", { session: id(), friends: [dan.id], videoBytes: 10, stillBytes: 10 })).status, 400)
+})
+
+test("working now is off until turned on, and only for friends", async () => {
+  const see = async (who) => (await who.call("GET", "/feed")).body.working
+  await ann.call("PUT", "/presence", { running: 600, paused: false, tag: "chem" })
+  assert.deepEqual(await see(ben), [])
+  await ann.call("POST", "/me", { showsWorking: true })
+  await ann.call("PUT", "/presence", { running: 600, paused: false, tag: "chem" })
+  const [now] = await see(ben)
+  assert.ok(now.by.username === "ann" && now.tag === "chem" && now.running >= 600 && now.running < 605)
+  assert.deepEqual([await see(cat), await see(dan)], [[], []])
+  await ann.call("PUT", "/presence", { running: 700, paused: true })
+  assert.deepEqual((await see(ben)).map((x) => [x.running, x.paused]), [[700, true]])
+  await ann.call("PUT", "/presence", { running: 10, paused: false, left: 1 }) // a timer about to end
+  await sleep(1100)
+  assert.deepEqual(await see(ben), [])
+  await ann.call("PUT", "/presence", { running: 1, paused: false })
+  await ann.call("POST", "/me", { showsWorking: false })
+  assert.deepEqual(await see(ben), [])
+})
+
+test("one nudge a day, unless refused, and kudos", async () => {
+  assert.equal((await ann.call("POST", "/nudges", { to: ben.id })).status, 204)
+  assert.equal((await ann.call("POST", "/nudges", { to: ben.id })).status, 400)
+  const [n] = (await ben.call("GET", "/feed")).body.nudges
+  assert.equal(n.from.username, "ann")
+  await cat.call("POST", "/seen", { ids: [n.id] }) // not hers to mark
+  assert.equal((await ben.call("GET", "/feed")).body.nudges.length, 1)
+  await ben.call("POST", "/seen", { ids: [n.id] })
+  assert.equal((await ben.call("GET", "/feed")).body.nudges.length, 0)
+  await ann.call("POST", "/me", { refusesNudges: true })
+  assert.equal((await ben.call("POST", "/nudges", { to: ann.id })).status, 400)
+  const s = await share(ann, { friends: [ben.id] })
+  for (let i = 0; i < 2; i++) assert.equal((await ben.call("POST", `/shares/${s.id}/kudos`)).status, 204)
+  const feed = (await ann.call("GET", "/feed")).body
+  assert.deepEqual(feed.kudos.map((k) => [k.from.username, k.share]), [["ben", s.id]])
+  assert.equal(feed.mine.find((x) => x.id === s.id).kudos, 1)
+})
+
+test("reports reach the host, who can remove a video and suspend a person", async () => {
+  const hal = await w.person("hal"); await befriend(hal, ben)
+  const s = await share(hal, { friends: [ben.id] }), admin = await w.admin()
+  assert.equal((await ben.call("POST", "/reports", { share: s.id, reason: "not ok" })).status, 204)
+  const [r] = (await w.call(admin, "GET", `/api/collections/reports/records?filter=(share='${s.id}')`)).body.items
+  assert.ok(r.about === hal.id && r.by === ben.id && r.reason === "not ok")
+  await w.call(admin, "PATCH", `/api/collections/reports/records/${r.id}`, { action: "remove video" })
+  assert.ok(!await sees(ben, s))
+  await w.call(admin, "PATCH", `/api/collections/reports/records/${r.id}`, { action: "suspend person" })
+  assert.equal((await hal.call("GET", "/me")).status, 401)
+  await assert.rejects(w.signIn(hal.email))
+  assert.ok(!(await ben.call("GET", "/feed")).body.friends.some((f) => f.id === hal.id))
+})
+
+test("usernames", async () => {
+  const set = async (who, username) => (await who.call("POST", "/me", { username })).status
+  assert.deepEqual([await set(dan, "Ann"), await set(dan, "x"), await set(dan, "a b c"), await set(dan, "bad_word"), await set(dan, "Dan_2")], [400, 400, 400, 400, 200])
+})
+
+test("export has my data, and deleting my account removes everything I shared", async () => {
+  const ivy = await w.person("ivy"); await befriend(ivy, ben)
+  const g = (await ivy.call("POST", "/groups", { name: "mine" })).body, files = (await w.s3.list("proveit")).length
+  const code = (await ivy.call("GET", "/feed")).body.groups[0].code
+  await cat.call("POST", "/groups/join", { code })
+  const s = await share(ivy, { friends: [ben.id], groups: [g.id] })
+  const out = (await ivy.call("GET", "/export")).body
+  assert.ok(out.me.email === "ivy@example.com" && out.shares.length === 1 && out.friendships.length === 1)
+  assert.equal(JSON.stringify(out).includes("ben@example.com"), false)
+  assert.equal((await ivy.call("DELETE", "/me")).status, 204)
+  assert.ok(!await sees(ben, s) && !await sees(cat, s))
+  assert.equal((await w.s3.list("proveit")).length, files)
+  assert.equal((await ivy.call("GET", "/me")).status, 401)
+  assert.equal((await cat.call("GET", "/feed")).body.groups.find((x) => x.id === g.id).owner, cat.id, "the group lives on")
+})
+
+test("a sign-in code dies after five wrong tries, and one address gets five an hour", async () => {
+  const ask = () => w.call(null, "POST", "/api/collections/users/request-otp", { email: "joe@example.com" })
+  const { otpId } = (await ask()).body, code = await w.mail.code("joe@example.com")
+  const use = (password) => w.call(null, "POST", "/api/collections/users/auth-with-otp", { otpId, password })
+  for (let i = 0; i < 5; i++) assert.ok((await use("00000000")).status >= 400)
+  assert.ok((await use(code)).status >= 400, "the right code still worked")
+  for (let i = 0; i < 4; i++) assert.equal((await ask()).status, 200)
+  assert.equal((await ask()).status, 429)
+  assert.equal((await w.call(null, "POST", "/api/collections/users/request-otp", { email: "nonsense" })).status, 400)
+})

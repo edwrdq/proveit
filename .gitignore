@@ -6,3 +6,6 @@
 /build/
 .DS_Store
 /ios/LiveActivity/Info.plist
+
+/server/.env
+/server/pb_data/

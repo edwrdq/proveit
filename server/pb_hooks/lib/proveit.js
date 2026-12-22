@@ -1,0 +1,125 @@
+// Who may see what, in one place. Every route in main.pb.js uses these.
+// PocketBase runs each handler on its own, so handlers load this file themselves.
+const s3 = require(`${__hooks}/lib/s3.js`)
+
+const number = (name, fallback) => { const n = parseFloat($os.getenv(name)); return n > 0 ? n : fallback }
+const limits = {
+  videoBytes: number("PROVEIT_MAX_VIDEO_MB", 25) * 1e6,
+  stillBytes: 1e6,
+  totalBytes: number("PROVEIT_MAX_TOTAL_MB", 500) * 1e6,
+  linkSeconds: number("PROVEIT_LINK_MINUTES", 5) * 60,
+  uploadSeconds: 3600,
+  friends: 500, groups: 50, members: 100,
+}
+
+const one = (app, collection, filter, params) => {
+  try { return app.findFirstRecordByFilter(collection, filter, params) } catch (_) { return null }
+}
+const many = (app, collection, filter, params, sort = "", limit = 0) => app.findRecordsByFilter(collection, filter, sort, limit, 0, params)
+const byId = (app, collection, id) => { try { return app.findRecordById(collection, id) } catch (_) { return null } }
+
+/** The signed-in person. Tokens outlive a suspension, so check again. */
+function me(e) {
+  if (!e.auth || e.auth.collection().name !== "users" || e.auth.getBool("suspended")) throw new UnauthorizedError("sign in")
+  return e.auth
+}
+function named(e) {
+  const user = me(e)
+  if (!user.getString("username")) throw new BadRequestError("pick a username first")
+  return user
+}
+
+const body = (e) => e.requestInfo().body || {}
+const str = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "")
+
+const friendship = (app, a, b) => one(app, "friendships", "(from = {:a} && to = {:b}) || (from = {:b} && to = {:a})", { a, b })
+const areFriends = (app, a, b) => { const f = friendship(app, a, b); return !!f && f.getBool("accepted") }
+const blocked = (app, a, b) => !!one(app, "blocks", "(by = {:a} && who = {:b}) || (by = {:b} && who = {:a})", { a, b })
+const isMember = (app, group, user) => !!one(app, "members", "group = {:group} && user = {:user}", { group, user })
+
+/** The rule for every shared session. Asked again each time a link is handed out. */
+function canSee(app, user, share) {
+  const owner = share.getString("owner")
+  if (owner === user) return true
+  if (!share.getBool("ready") || share.getBool("hidden")) return false
+  const person = byId(app, "users", owner)
+  if (!person || person.getBool("suspended") || blocked(app, user, owner)) return false
+  if (share.getStringSlice("friends").includes(user) && areFriends(app, user, owner)) return true
+  // In a group both must still be members.
+  return share.getStringSlice("groups").some((g) => isMember(app, g, user) && isMember(app, g, owner))
+}
+
+function visibleShare(app, user, id) {
+  const share = byId(app, "shares", id)
+  // The same answer whether it does not exist or is not theirs to see.
+  if (!share || !canSee(app, user, share)) throw new NotFoundError("not found")
+  return share
+}
+function ownShare(app, user, id) {
+  const share = byId(app, "shares", id)
+  if (!share || share.getString("owner") !== user) throw new NotFoundError("not found")
+  return share
+}
+
+const person = (user) => ({ id: user.id, username: user.getString("username") })
+
+function code(app, collection) {
+  for (;;) {
+    // No letters that look like others.
+    const c = $security.randomStringWithAlphabet(8, "abcdefghjkmnpqrstuvwxyz23456789")
+    if (!one(app, collection, "code = {:c}", { c })) return c
+  }
+}
+
+/** Nobody can use an insult or worse as a name. The host's own list, one word per line. */
+function cleanName(text) {
+  const words = ($os.getenv("PROVEIT_BLOCKED_WORDS") || "").toLowerCase().split(/[\s,]+/).filter(Boolean)
+  const flat = text.toLowerCase().replace(/[^a-z0-9]/g, "")
+  if (words.some((w) => flat.includes(w))) throw new BadRequestError("pick another name")
+  return text
+}
+
+function usedBytes(app, owner) {
+  return many(app, "shares", "owner = {:owner}", { owner }).reduce((n, s) => n + s.getInt("videoBytes") + s.getInt("stillBytes"), 0)
+}
+
+/** Deletes a share's files now, and later if storage does not answer. */
+function dropFiles(app, folder) {
+  for (const name of ["video.mp4", "still.jpg"]) {
+    const key = `${folder}/${name}`
+    let gone = false
+    try { gone = s3.remove(key) } catch (_) {}
+    if (!gone) {
+      const t = new Record(app.findCollectionByNameOrId("trash"))
+      t.set("key", key)
+      app.save(t)
+    }
+  }
+}
+
+function unfriend(app, a, b) {
+  const f = friendship(app, a, b)
+  if (f) app.delete(f)
+  // So that becoming friends again does not bring back old shares.
+  for (const [owner, other] of [[a, b], [b, a]]) {
+    for (const s of many(app, "shares", "owner = {:owner} && friends ~ {:other}", { owner, other })) {
+      s.set("friends-", other)
+      app.save(s)
+    }
+  }
+}
+
+function leave(app, group, user) {
+  const m = one(app, "members", "group = {:group} && user = {:user}", { group, user })
+  if (m) app.delete(m)
+  // The same for groups: what they shared goes with them.
+  for (const s of many(app, "shares", "owner = {:user} && groups ~ {:group}", { user, group })) {
+    s.set("groups-", group)
+    app.save(s)
+  }
+}
+
+module.exports = {
+  s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
+  visibleShare, ownShare, person, code, cleanName, usedBytes, dropFiles, unfriend, leave,
+}

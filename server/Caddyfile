@@ -1,0 +1,19 @@
+# Caddy gets and renews the certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode
+	handle /api/* {
+		reverse_proxy proveit:8090
+	}
+	# The dashboard, for you. It has its own password.
+	handle /_/* {
+		reverse_proxy proveit:8090
+	}
+	# Privacy policy, rules and the page behind invite links.
+	handle {
+		root * /pages
+		rewrite /add/* /add.html
+		rewrite /join/* /join.html
+		try_files {path} {path}.html
+		file_server
+	}
+}

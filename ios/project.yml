@@ -11,8 +11,10 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # Writes diagnostics.txt while recording. Take DIAGNOSTICS out for release.
-    SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DIAGNOSTICS
+  configs:
+    # DIAGNOSTICS writes diagnostics.txt while recording. Take it out for release.
+    Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG DIAGNOSTICS }
+    Release: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIAGNOSTICS }
 targets:
   proveit:
     type: application

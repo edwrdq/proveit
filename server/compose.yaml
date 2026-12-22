@@ -1,0 +1,26 @@
+# proveit's server: PocketBase, and Caddy in front of it for HTTPS.
+# Copy .env.example to .env, fill it in, then: docker compose up -d
+services:
+  proveit:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PROVEIT_URL: https://${DOMAIN}
+      PROVEIT_BEHIND_PROXY: "1"
+    volumes: [data:/data]
+    # Not published: only Caddy can reach it.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [proveit]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./pages:/pages:ro
+      - caddy:/data
+volumes:
+  data:
+  caddy:

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs all server tests at the same time, each with its own server and storage.
+# Needs Node 22+, Docker, and POCKETBASE set to the pocketbase program.
+cd "$(dirname "$0")"
+exec timeout "${TEST_SECONDS:-100}" node --test --test-force-exit --test-reporter=spec ./*.test.mjs
