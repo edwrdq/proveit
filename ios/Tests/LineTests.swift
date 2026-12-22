@@ -28,12 +28,18 @@ struct LineTests {
         let ann = Line(factory, nil, track) { e in Task { await a.add(e) } }
         let ben = Line(factory, nil, track) { e in Task { await b.add(e) } }
         func carried(_ sdp: String?, _ offer: Bool) throws -> String {
-            try #require(CallNote(text: CallNote(id: "1", call: "2", offer: offer, sdp: try #require(sdp)).text)).sdp
+            let sdp = try #require(sdp)
+            let note = try #require(CallNote(text: CallNote(id: "1", call: "2", offer: offer, sdp: sdp).text))
+            return note.sdp
         }
-        let answer = await ben.answer(try carried(await ann.offer(), true))
-        #expect(await ann.accept(try carried(answer, false)))
+        let offer = try carried(await ann.offer(), true)
+        let answer = try carried(await ben.answer(offer), false)
+        let accepted = await ann.accept(answer)
+        #expect(accepted)
         var fromA = 0, fromB = 0
-        while await !(a.connected && b.connected) {
+        while true {
+            let both = await [a.connected, b.connected]
+            if both == [true, true] { break }
             let x = await a.candidates, y = await b.candidates
             ben.add(Array(x[fromA...])); ann.add(Array(y[fromB...]))
             (fromA, fromB) = (x.count, y.count)
