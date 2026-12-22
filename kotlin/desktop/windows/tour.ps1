@@ -49,7 +49,9 @@ $c = [W]::FindWindow("SunAwtFrame", "proveit timer"); check "the corner timer st
 Start-Process $exe -Wait; Start-Sleep 2; shot "05-opened-again" # a second start only shows the first
 press 1110 692 1400 4000; shot "06-finished"
 check "video is made" ((files "video.mp4").Count -eq 1 -and (files "*.jpg" | Where-Object Name -ne "still.jpg").Count -eq 0)
-press 1020 670 40 500; shot "07-playing"
+press 1020 670 40 500; shot "07-playing"; Start-Sleep 2
+press 973 625; $kept = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))\proveit *.mp4"); check "saved as $($kept.Name)" ($kept.Count -eq 1)
+press 1030 585; $copied = [System.Windows.Forms.Clipboard]::GetFileDropList(); check "share copies $copied" ($copied.Count -eq 1)
 
 # Dark mode while it is open.
 $theme = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"; New-Item $theme -Force | Out-Null
@@ -61,6 +63,8 @@ Stop-Process -Name proveit -Force; Start-Sleep 2
 $before = (files "*.jpg").Count
 open; press 340 693 40 4000; shot "10-my-screen"; press 1050 600 40 12000; shot "11-filming-the-screen"
 $new = (files "*.jpg").Count - $before; check "frames of the screen: $new" ($new -ge 2)
+# The app takes the old way of filming where the new one does not start. This says why.
+"the new way: " + (& (Get-Process ffmpeg).Path -hide_banner -loglevel error -f lavfi -i "gfxcapture=monitor_idx=0:max_framerate=5,hwdownload,format=bgra" -frames:v 2 -f null - 2>&1 | Select-Object -First 4 | Out-String)
 files "*.jpg" | Where-Object Name -ne "still.jpg" | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName "$out\12-one-frame.jpg" }
 Get-Process ffmpeg -ErrorAction SilentlyContinue | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine }
 Stop-Process -Name proveit -Force; Start-Sleep 3

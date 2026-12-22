@@ -51,6 +51,11 @@ class FilmTest {
         assertEquals(1080 to 1440, still.width to still.height)
     }
 
+    /** The encoder's last word comes at different moments, and was missed about once in 20 videos. */
+    @Test fun finishesEveryTime() {
+        repeat(40) { folder.resolve("frames").mkdirs(); film(1 + it % 3); assertTrue("video $it", Film.make(folder) is Video.Ready) }
+    }
+
     @Test fun aBrokenFrameIsSkipped() {
         film(12)
         folder.resolve("frames/000003.jpg").writeBytes(ByteArray(0)); folder.resolve("frames/000007.jpg").writeText("not a picture")

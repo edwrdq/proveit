@@ -31,9 +31,10 @@ jobs:
           image="system-images;android-36;google_apis;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
-          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.txt 2>&1 &)
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -memory 3072 -no-metrics -gpu swiftshader_indirect > emulator.txt 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -20 emulator.txt; exit 1; }
-          cd kotlin && ./gradlew :android:connectedDebugAndroidTest --console=plain
+          cd kotlin && timeout 480 ./gradlew :android:connectedDebugAndroidTest --console=plain && exit
+          adb logcat -d | grep -iE "TestRunner|FilmTest|codec|c2|System.err|FATAL|AndroidRuntime|lowmemory" | tail -80; adb shell top -n 1 -m 8; exit 1
   windows:
     runs-on: windows-latest
     timeout-minutes: 30

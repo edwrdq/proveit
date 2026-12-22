@@ -147,6 +147,7 @@ class Encoder(file: File, private val w: Int, private val h: Int, bitRate: Int) 
     private val mp4 = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private val info = MediaCodec.BufferInfo()
     private var track = -1
+    private var ended = false
 
     init {
         try {
@@ -171,7 +172,9 @@ class Encoder(file: File, private val w: Int, private val h: Int, bitRate: Int) 
 
     fun finish(end: Long) {
         input { codec.queueInputBuffer(it, 0, 0, end, MediaCodec.BUFFER_FLAG_END_OF_STREAM) }
-        while (!drain(10_000)) Unit
+        // Ten seconds of waiting is enough: a phone's encoder can get stuck, and the frames are still there.
+        repeat(1000) { if (!ended) drain(10_000) }
+        check(ended) { "the encoder does not finish" }
         mp4.stop()
     }
 
@@ -184,18 +187,18 @@ class Encoder(file: File, private val w: Int, private val h: Int, bitRate: Int) 
         error("the encoder is stuck")
     }
 
-    /** Moves what is done into the file. True at the end of the video. */
-    private fun drain(wait: Long): Boolean {
+    /** Moves what is done into the file. The end of the video may come in any call, also the one right after the last frame went in. */
+    private fun drain(wait: Long) {
         while (true) {
             val o = codec.dequeueOutputBuffer(info, wait)
             when {
-                o == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
+                o == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                 o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { track = mp4.addTrack(codec.outputFormat); mp4.start() }
                 o >= 0 -> {
                     // The codec's own setup is already in the format.
                     if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) mp4.writeSampleData(track, codec.getOutputBuffer(o)!!, info)
                     codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { ended = true; return }
                 }
             }
         }
