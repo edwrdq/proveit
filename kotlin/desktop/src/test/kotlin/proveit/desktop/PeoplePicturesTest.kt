@@ -20,22 +20,22 @@ class PeoplePicturesTest {
     private val store = Files(root).let { Store(BundledSQLiteDriver(), it.database.path) }
     private val nothing = object : Eye { override fun open(again: Boolean): List<List<String>>? = null }
     private val images = File(System.getProperty("design"), "screens/images")
-    private val eddy = Person("me", "eddy"); private val ann = Person("ann", "ann"); private val ben = Person("ben", "ben"); private val cat = Person("cat", "cat")
+    private val edwrdq = Person("me", "edwrdq"); private val ann = Person("ann", "ann"); private val ben = Person("ben", "ben"); private val cat = Person("cat", "cat")
     private val mine = Session(store.addTag("chem", 1)!!.id, Plan.stopwatch, 1_797_900_000_000, ZoneId.of("UTC")).copy(endedAt = 1_797_905_040_000)
 
     private fun share(id: String, by: Person, minutes: Int, tag: String, kudos: Boolean = false) =
-        Feed.Share(id, by, if (by == eddy) mine.id else null, 1.7979e12, "2026-12-21", minutes * 60.0, tag, true, 2, kudos, listOf("ann").filter { by == eddy }, listOf("g"))
+        Feed.Share(id, by, if (by == edwrdq) mine.id else null, 1.7979e12, "2026-12-21", minutes * 60.0, tag, true, 2, kudos, listOf("ann").filter { by == edwrdq }, listOf("g"))
     private val feed = Feed(
-        listOf(ann, ben, cat), listOf(Person("dan", "dan")), emptyList(), listOf(Feed.Group("g", "library", "me", "k7mq2xwa", listOf(eddy, ann, cat))),
+        listOf(ann, ben, cat), listOf(Person("dan", "dan")), emptyList(), listOf(Feed.Group("g", "library", "me", "k7mq2xwa", listOf(edwrdq, ann, cat))),
         listOf(Feed.Working(ann, "chem", false, 5040.0), Feed.Working(cat, "", true, 1500.0)),
-        listOf(share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")), listOf(share("s4", eddy, 84, "chem")),
+        listOf(share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")), listOf(share("s4", edwrdq, 84, "chem")),
     )
-    private val room = Room("r", Plan.Mode.TIMER, 50, 0, false, here = true, people = listOf(eddy, ann, cat))
+    private val room = Room("r", Plan.Mode.TIMER, 50, 0, false, here = true, people = listOf(edwrdq, ann, cat))
 
     private fun model(signedIn: Boolean = true) = Files(root).let { Model(it, store, nothing, nothing) }.also { m ->
         store.save(mine, 1)
         m.files.folder(mine.id).mkdirs(); images.resolve("d_clip.png").copyTo(m.files.still(mine.id), true)
-        if (signedIn) m.people.pretend(Me("me", "eddy", "eddy@example.com", "p4xk9rtm", true, false, 42e6, 500e6, emptyList()), feed,
+        if (signedIn) m.people.pretend(Me("me", "edwrdq", "edwrdq@example.com", "p4xk9rtm", true, false, 42e6, 500e6, emptyList()), feed,
             mapOf("s1" to "d_mon", "s2" to "d_tue", "s3" to "d_thu", "s4" to "d_clip").mapValues { images.resolve("${it.value}.png").readBytes() })
     }
 
@@ -106,7 +106,7 @@ class PeoplePicturesTest {
 
     @Test fun signingOutForgetsTheSignIn() {
         val m = model(false)
-        m.people.account.pretend(m.people.me ?: Me("me", "eddy", "", "", false, false, 0.0, 0.0, emptyList()), feed)
+        m.people.account.pretend(m.people.me ?: Me("me", "edwrdq", "", "", false, false, 0.0, 0.0, emptyList()), feed)
         m.people.account.signOut() // writes the file away
         assertFalse(root.resolve("account").exists())
     }

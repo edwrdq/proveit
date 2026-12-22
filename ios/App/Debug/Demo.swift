@@ -85,7 +85,7 @@ struct Demo {
 
     private func people(_ model: AppModel, _ mine: Session) {
         let ann = Person(id: "ann", username: "ann"), ben = Person(id: "ben", username: "ben")
-        let cat = Person(id: "cat", username: "cat"), me = Person(id: "me", username: "eddy")
+        let cat = Person(id: "cat", username: "cat"), me = Person(id: "me", username: "edwrdq")
         func share(_ id: String, _ by: Person, _ minutes: Double, _ tag: String, _ kudos: Bool = false) -> Feed.Share {
             Feed.Share(id: id, by: by, session: by == me ? mine.id : nil, startedAt: 0, day: mine.day, length: minutes * 60, tag: tag,
                        ready: true, kudos: 2, gaveKudos: kudos, friends: [], groups: ["g"])
@@ -100,7 +100,7 @@ struct Demo {
         for s in feed.shares + feed.mine {
             model.account.stills.setObject(Picture(contentsOfFile: images.appending(path: "clip.png").path)!, forKey: s.id as NSString)
         }
-        model.account.pretend(Me(id: "me", username: "eddy", email: "eddy@example.com", code: "p4xk9rtm", showsWorking: name == "me",
+        model.account.pretend(Me(id: "me", username: "edwrdq", email: "edwrdq@example.com", code: "p4xk9rtm", showsWorking: name == "me",
                                  refusesNudges: false, usedBytes: 42e6, totalBytes: 500e6, blocked: []), feed)
         switch name {
         case "person": model.path = [.friends, .person("ben")]

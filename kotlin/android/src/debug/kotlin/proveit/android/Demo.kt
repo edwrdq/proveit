@@ -43,13 +43,13 @@ fun demo(app: App, intent: Intent) {
 
     val model = Model(app, files, store).also { app.model = it }
     model.choose(Choice(tag = tags[0]))
-    val eddy = Person("me", "eddy"); val ann = Person("ann", "ann"); val ben = Person("ben", "ben"); val cat = Person("cat", "cat")
-    fun share(id: String, by: Person, minutes: Int, tag: String, kudos: Boolean = false) = Feed.Share(id, by, if (by == eddy) last.id else null, last.startedAt.toDouble(), last.day, minutes * 60.0, tag, true, 2, kudos, listOf("ann").filter { by == eddy }, listOf("g"))
-    val room = Room("r", Plan.Mode.TIMER, 50, 0, false, here = true, people = listOf(eddy, ann, cat))
-    val feed = Feed(listOf(ann, ben, cat), listOf(Person("dan", "dan")), emptyList(), listOf(Feed.Group("g", "library", "me", "k7mq2xwa", listOf(eddy, ann, cat))),
+    val edwrdq = Person("me", "edwrdq"); val ann = Person("ann", "ann"); val ben = Person("ben", "ben"); val cat = Person("cat", "cat")
+    fun share(id: String, by: Person, minutes: Int, tag: String, kudos: Boolean = false) = Feed.Share(id, by, if (by == edwrdq) last.id else null, last.startedAt.toDouble(), last.day, minutes * 60.0, tag, true, 2, kudos, listOf("ann").filter { by == edwrdq }, listOf("g"))
+    val room = Room("r", Plan.Mode.TIMER, 50, 0, false, here = true, people = listOf(edwrdq, ann, cat))
+    val feed = Feed(listOf(ann, ben, cat), listOf(Person("dan", "dan")), emptyList(), listOf(Feed.Group("g", "library", "me", "k7mq2xwa", listOf(edwrdq, ann, cat))),
         listOf(Feed.Working(ann, "chem", false, 5040.0), Feed.Working(cat, "", true, 1500.0)),
-        listOf(share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")), listOf(share("s4", eddy, 84, "chem")))
-    if (name != "signin") model.people.pretend(Me("me", "eddy", "eddy@example.com", "p4xk9rtm", true, false, 42e6, 500e6, emptyList()), feed,
+        listOf(share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")), listOf(share("s4", edwrdq, 84, "chem")))
+    if (name != "signin") model.people.pretend(Me("me", "edwrdq", "edwrdq@example.com", "p4xk9rtm", true, false, 42e6, 500e6, emptyList()), feed,
         mapOf("s1" to "d_mon", "s2" to "d_tue", "s3" to "d_thu", "s4" to "d_clip").mapValues { images.resolve("${it.value}.png").readBytes() })
     when (name) {
         "history", "month", "all" -> { model.history(); if (name == "history") model.offset = -1; if (name != "history") model.period = if (name == "month") Period.MONTH else Period.ALL }
