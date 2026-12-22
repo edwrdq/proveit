@@ -13,7 +13,7 @@ async function befriend(a, b) {
 }
 async function share(who, to) {
   const session = to.session || id()
-  const made = await who.call("POST", "/shares", { session, friends: [], groups: [], tag: "chem", length: 5040, startedAt: Date.now(), day: "2026-12-21", videoBytes: video.length, stillBytes: still.length, ...to })
+  const made = await who.call("POST", "/shares", { session, friends: [], groups: [], tag: "chem", length: 5040, startedAt: Date.now(), day: "2026-12-21", videoBytes: video.length, stillBytes: still.length, ...to, session })
   assert.equal(made.status, 200, JSON.stringify(made))
   if (!made.body.ready) {
     for (const [part, data] of [["video", video], ["still", still]]) {
@@ -195,10 +195,64 @@ test("reports reach the host, who can remove a video and suspend a person", asyn
   assert.ok(r.about === hal.id && r.by === ben.id && r.reason === "not ok")
   await w.call(admin, "PATCH", `/api/collections/reports/records/${r.id}`, { action: "remove video" })
   assert.ok(!await sees(ben, s))
+  assert.equal((await links(hal, s)).status, 404)
+  assert.equal((await w.s3.list("proveit")).filter((f) => f.includes(hal.id)).length, 0)
+  const again = { session: s.session, videoBytes: 5, stillBytes: 5 }
+  assert.equal((await hal.call("POST", "/shares", { ...again, backup: true })).status, 400, "a backup brought it back")
+  assert.equal((await hal.call("POST", "/shares", { ...again, friends: [ben.id] })).status, 400)
+  assert.deepEqual((await hal.call("GET", "/backups")).body, { saved: [], refused: [s.session] })
   await w.call(admin, "PATCH", `/api/collections/reports/records/${r.id}`, { action: "suspend person" })
   assert.equal((await hal.call("GET", "/me")).status, 401)
   await assert.rejects(w.signIn(hal.email))
   assert.ok(!(await ben.call("GET", "/feed")).body.friends.some((f) => f.id === hal.id))
+})
+
+test("a backup is for its owner only, counts once, and outlives unsharing", async () => {
+  const kim = await w.signIn("kim@example.com") // no username yet: a backup needs none
+  const files = async () => (await w.s3.list("proveit")).filter((f) => f.includes(kim.id)).length
+  const backup = (session) => share(kim, { session, friends: undefined, groups: undefined, tag: undefined, backup: true })
+  const saved = async (who = kim) => (await who.call("GET", "/backups")).body.saved.map((s) => s.session)
+  const s = await backup()
+  assert.deepEqual(await saved(), [s.session])
+  assert.deepEqual(Buffer.from(await (await fetch((await links(kim, s)).body.video)).arrayBuffer()), video)
+  await kim.call("POST", "/me", { username: "kim" })
+  kim.code = (await kim.call("GET", "/me")).body.code
+  await befriend(kim, ben)
+  const g = (await kim.call("POST", "/groups", { name: "k" })).body, code = (await kim.call("GET", "/feed")).body.groups[0].code
+  await cat.call("POST", "/groups/join", { code })
+  for (const who of [ben, cat, dan]) {
+    assert.ok(!await sees(who, s))
+    assert.deepEqual(await saved(who), [])
+    assert.equal((await who.call("DELETE", `/shares/${s.id}`)).status, 404)
+  }
+  assert.deepEqual((await kim.call("GET", "/feed")).body.mine, [], "a backup looks shared")
+
+  // Shared as well: the same files, and backing up again leaves the friends alone.
+  const used = async () => (await kim.call("GET", "/me")).body.usedBytes, before = await used()
+  assert.equal((await share(kim, { session: s.session, friends: [ben.id] })).id, s.id)
+  assert.ok(await sees(ben, s) && !await sees(cat, s))
+  await backup(s.session)
+  assert.ok(await sees(ben, s))
+  assert.deepEqual([await used(), await files()], [before, 2])
+  assert.equal((await kim.call("GET", "/feed")).body.mine.length, 1)
+  await ben.call("POST", `/shares/${s.id}/kudos`)
+  await kim.call("DELETE", `/shares/${s.id}`)
+  assert.ok(!await sees(ben, s))
+  assert.deepEqual([await saved(), await files(), (await kim.call("GET", "/feed")).body.kudos], [[s.session], 2, []])
+
+  // Deleting backups leaves what is shared, and nobody else's.
+  const both = await share(kim, { friends: [ben.id], backup: true })
+  await dan.call("DELETE", "/backups")
+  assert.equal((await saved()).length, 2)
+  assert.deepEqual((await kim.call("DELETE", "/backups")).body, { left: 0 })
+  assert.deepEqual([await saved(), await files(), await sees(ben, both)], [[], 2, true])
+  await kim.call("DELETE", `/shares/${both.id}`)
+  assert.equal(await files(), 0)
+  // The session deleted: its backup too.
+  const last = await backup()
+  await kim.call("POST", "/api/collections/records/records", { id: last.session, owner: kim.id, kind: "session", body: {}, deleted: false })
+  await kim.call("PATCH", `/api/collections/records/records/${last.session}`, { deleted: true })
+  assert.deepEqual([await saved(), await files()], [[], 0])
 })
 
 test("a tag with a blocked word is not shown to others", async () => {

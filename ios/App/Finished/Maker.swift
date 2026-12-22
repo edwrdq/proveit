@@ -12,6 +12,9 @@ final class Maker {
     private(set) var states: [String: State] = [:]
     private let files: Files
 
+    /// Called when a new video is there.
+    @ObservationIgnored var made: () -> Void = {}
+
     init(files: Files) { self.files = files }
 
     func state(_ session: String) -> State {
@@ -30,6 +33,7 @@ final class Maker {
                 await Film.make(session, files)
             }.value
             states[session] = state
+            if state == .ready { made() }
             Diagnostics.note("video \(session): \(state)")
             UIApplication.shared.endBackgroundTask(work)
         }
@@ -60,8 +64,12 @@ enum Film {
 
     enum Failure: Error { case badVideo, cannotWrite }
 
+    /// 540 x 960 at about 1.5 Mbit/s: an hour of work is 24 seconds and some 4.5 MB.
+    /// The same video stays on the phone, is shared and is backed up.
+    static let longest = 960, bitRate = 1_500_000
+
     private static func write(_ frames: [URL], to file: URL) async throws {
-        guard let first = thumbnail(frames[0], longest: 1280) else { throw Failure.cannotWrite }
+        guard let first = thumbnail(frames[0], longest: longest) else { throw Failure.cannotWrite }
         let size = CGSize(width: first.width / 2 * 2, height: first.height / 2 * 2) // H.264 wants even sizes
         let writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
@@ -69,7 +77,7 @@ enum Film {
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: size.width, AVVideoHeightKey: size.height,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 6_000_000,
+                AVVideoAverageBitRateKey: bitRate,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             ],
         ])
@@ -89,7 +97,7 @@ enum Film {
             }
             let time = CMTime(value: CMTimeValue(i), timescale: CMTimeScale(Defaults.framesPerSecond))
             try autoreleasepool {
-                guard let pool = adaptor.pixelBufferPool, let image = thumbnail(frame, longest: 1280),
+                guard let pool = adaptor.pixelBufferPool, let image = thumbnail(frame, longest: longest),
                       let buffer = pixels(image, size, pool), adaptor.append(buffer, withPresentationTime: time)
                 else { throw writer.error ?? Failure.cannotWrite }
             }

@@ -64,8 +64,8 @@ PocketBase writes a zip of the database to the backup bucket every night at 03:1
 
 | in `.env` | default | |
 |---|---|---|
-| `PROVEIT_MAX_VIDEO_MB` | 25 | one shared video. 34 seconds are about 6 MB. |
-| `PROVEIT_MAX_TOTAL_MB` | 500 | everything one person shares |
+| `PROVEIT_MAX_VIDEO_MB` | 25 | one video. 34 seconds are about 6 MB. |
+| `PROVEIT_MAX_TOTAL_MB` | 500 | everything one person shares and backs up. About 110 hours of work. |
 | `PROVEIT_LINK_MINUTES` | 5 | how long a link to a video works |
 
 ## For other apps
@@ -118,9 +118,11 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 | `POST /friends` `{code}` | ask somebody. `POST /friends/<user>/accept`, `DELETE /friends/<user>` |
 | `POST /blocks` `{user}` | `DELETE /blocks/<user>` |
 | `POST /groups` `{name}` | `POST /groups/join` `{code}`, `PATCH /groups/<id>` `{name?, owner?}`, `DELETE /groups/<id>`, `DELETE /groups/<id>/members/<user>` |
-| `POST /shares` | `{session, friends, groups, tag, length, startedAt, day, videoBytes, stillBytes}`. Gives links to `PUT` the two files to, with the given headers. Then `POST /shares/<id>/ready`. Sent again, it changes who sees it. |
+| `POST /shares` | `{session, friends, groups, tag, length, startedAt, day, videoBytes, stillBytes}`. Gives links to `PUT` the two files to, with the given headers. Then `POST /shares/<id>/ready`. Sent again, it changes who sees it. With `backup: true` it is kept as a backup too. Without `friends` and `groups` it is only that, and who sees it stays as it was. 507 means that the space is full. |
+| `GET /backups` | `{saved: [{id, session}], refused: [session]}`. Refused ones were taken down after a report. Fetch a backup with `GET /shares/<id>/links`. |
+| `DELETE /backups` | deletes up to 50 and gives `{left}`: repeat until 0. What is also shared stays shared. |
 | `GET /shares/<id>/links` | links to the video and still, checked and signed anew each time |
-| `DELETE /shares/<id>` | unshare: the files are deleted |
+| `DELETE /shares/<id>` | unshare: the files are deleted, unless they are a backup too |
 | `POST`, `DELETE /shares/<id>/kudos` | |
 | `POST /nudges` `{to}` | one per friend in 24 hours |
 | `PUT /presence` `{running, paused, left?, tag}` | at the start, a pause, and on return. `DELETE` at the end. Expires by itself: when the timer ends (`left` seconds), after 4 hours, or after 1 hour paused. |
@@ -128,7 +130,7 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 
 A video is a session's own: H.264, 540 pixels wide, at 30 frames per second, one frame for every 5 seconds.
 
-**Who sees a shared session:** its owner; a friend it was shared with, while they are friends; a member of a group it was shared with, while both are members. Never somebody who blocked the owner or was blocked by them. This is asked anew for every link, so ending any of it stops new links at once, and links already given out stop within minutes.
+**Who sees a shared session:** its owner (a backup: nobody else); a friend it was shared with, while they are friends; a member of a group it was shared with, while both are members. Never somebody who blocked the owner or was blocked by them. This is asked anew for every link, so ending any of it stops new links at once, and links already given out stop within minutes.
 
 ## Test
 

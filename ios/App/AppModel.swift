@@ -78,6 +78,7 @@ final class AppModel {
         }
         answeredWorking = (try? store.note("answeredWorking")) == "yes"
         account.signedOut = { [weak self] in self?.uploader.cancelAll() }
+        maker.made = { [weak self] in self?.backUpSoon() }
         account.changed = { [weak self] in self?.reload() }
         reload()
     }
@@ -392,6 +393,7 @@ final class AppModel {
         await account.sync()
         try? await account.loadFeed()
         await uploader.resume()
+        backUpSoon()
         // Not over a running session: that is what the nudge was about.
         guard stage == .home, !showsNews else { return }
         let feed = account.feed
@@ -402,6 +404,9 @@ final class AppModel {
         let ids = feed.nudges.map(\.id) + feed.kudos.map(\.id)
         try? await account.act("POST", "/seen", ["ids": .strings(ids)])
     }
+
+    /// Does nothing unless backup is on.
+    func backUpSoon() { Task { await uploader.backUp { self.sessions } } }
 
     private(set) var news: (nudges: [String], kudos: [String]) = ([], [])
     var showsNews = false

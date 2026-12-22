@@ -202,7 +202,8 @@ routerAdd("GET", "/api/proveit/feed", (e) => {
     .filter((n) => fine(n.getString("from"))).map((n) => ({ id: n.id, from: p.person(who(n.getString("from"))), ...more(n) }))
   return e.json(200, {
     friends, asking, asked, groups, working, shares: shares.slice(0, 100),
-    mine: p.many(app, "shares", "owner = {:id}", { id: me.id }, "-startedAt", 200).map(share),
+    mine: p.many(app, "shares", "owner = {:id} && hidden = false", { id: me.id }, "-startedAt")
+      .filter((s) => !s.getBool("backup") || p.hasAudience(s)).slice(0, 200).map(share),
     nudges: news("nudges", "to = {:id}", () => ({})),
     kudos: news("kudos", "share.owner = {:id}", (n) => ({ share: n.getString("share") })),
   })
@@ -361,32 +362,41 @@ routerAdd("DELETE", "/api/proveit/groups/{id}/members/{user}", (e) => {
 
 // ---- shared sessions ----
 
-/** Share a session, or change who sees it. Answers with links to upload to, if the files are not there yet. */
+/**
+ * Share a session, back it up, or change who sees it. What is left out stays as
+ * it is: a backup says nothing about friends, and sharing nothing about the
+ * backup. Answers with links to upload to, if the files are not there yet.
+ */
 routerAdd("POST", "/api/proveit/shares", (e) => {
-  const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), b = p.body(e)
+  const p = require(`${__hooks}/lib/proveit.js`), b = p.body(e)
+  const sharing = b.friends !== undefined || b.groups !== undefined || b.backup !== true
+  const me = sharing ? p.named(e) : p.me(e)
   const session = p.str(b.session, 15)
   if (!/^[a-z0-9]{15}$/.test(session)) throw new BadRequestError("no session")
   const friends = [...new Set([].concat(b.friends || []).map(String))].filter((id) => p.areFriends(e.app, me.id, id))
   const groups = [...new Set([].concat(b.groups || []).map(String))].filter((id) => p.isMember(e.app, id, me.id))
-  if (!friends.length && !groups.length) throw new BadRequestError("pick somebody")
+  if (sharing && !friends.length && !groups.length) throw new BadRequestError("pick somebody")
 
   let share = p.one(e.app, "shares", "owner = {:o} && session = {:session}", { o: me.id, session })
-  const fresh = !share
-  if (fresh) {
+  if (share && share.getBool("hidden")) throw new BadRequestError("this video was taken down")
+  if (!share) {
     share = new Record(e.app.findCollectionByNameOrId("shares"))
     share.set("owner", me.id)
     share.set("session", session)
     share.set("key", `shares/${me.id}/${$security.randomString(32)}`)
   }
-  share.set("friends", friends)
-  share.set("groups", groups)
-  share.set("tag", p.cleanTag(p.str(b.tag, 40)))
+  if (sharing) {
+    share.set("friends", friends)
+    share.set("groups", groups)
+    share.set("tag", p.cleanTag(p.str(b.tag, 40)))
+  }
+  if (b.backup === true) share.set("backup", true)
   if (!share.getBool("ready")) {
     const video = Math.floor(b.videoBytes), still = Math.floor(b.stillBytes)
     if (!(video > 0) || video > p.limits.videoBytes) throw new BadRequestError("the video is too large")
     if (!(still > 0) || still > p.limits.stillBytes) throw new BadRequestError("the picture is too large")
     const before = share.getInt("videoBytes") + share.getInt("stillBytes")
-    if (p.usedBytes(e.app, me.id) - before + video + still > p.limits.totalBytes) throw new BadRequestError("your sharing space is full")
+    if (p.usedBytes(e.app, me.id) - before + video + still > p.limits.totalBytes) throw new ApiError(507, "your space is full")
     share.set("videoBytes", video)
     share.set("stillBytes", still)
     share.set("startedAt", Math.floor(b.startedAt) || 0)
@@ -421,16 +431,40 @@ routerAdd("POST", "/api/proveit/shares/{id}/ready", (e) => {
 /** Links to watch it, which stop working after a few minutes. */
 routerAdd("GET", "/api/proveit/shares/{id}/links", (e) => {
   const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e), s = p.visibleShare(e.app, me.id, e.request.pathValue("id"))
-  if (!s.getBool("ready")) throw new NotFoundError("not found")
+  if (!s.getBool("ready") || s.getBool("hidden")) throw new NotFoundError("not found")
   const get = (name) => p.s3.link("GET", `${s.getString("key")}/${name}`, p.limits.linkSeconds)
   e.response.header().set("Cache-Control", "no-store")
   return e.json(200, { video: get("video.mp4"), still: get("still.jpg"), seconds: p.limits.linkSeconds })
 })
 
+/** Unshare. Somebody who also keeps it as a backup still has that. */
 routerAdd("DELETE", "/api/proveit/shares/{id}", (e) => {
-  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
-  e.app.delete(p.ownShare(e.app, me.id, e.request.pathValue("id")))
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e), s = p.ownShare(e.app, me.id, e.request.pathValue("id"))
+  if (s.getBool("backup")) p.makePrivate(e.app, s)
+  else e.app.delete(s)
   return e.noContent(204)
+})
+
+/** What is backed up, and the sessions that were taken down and must not come again. */
+routerAdd("GET", "/api/proveit/backups", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
+  const mine = p.many(e.app, "shares", "owner = {:id} && ready = true", { id: me.id }, "-startedAt")
+  return e.json(200, {
+    saved: mine.filter((s) => s.getBool("backup") && !s.getBool("hidden")).map((s) => ({ id: s.id, session: s.getString("session") })),
+    refused: mine.filter((s) => s.getBool("hidden")).map((s) => s.getString("session")),
+  })
+})
+
+/** Deletes backups, 50 at a time so that no request takes long. Call it until `left` is 0. What is shared stays shared. */
+routerAdd("DELETE", "/api/proveit/backups", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
+  const all = p.many(e.app, "shares", "owner = {:id} && backup = true", { id: me.id }), now = all.slice(0, 50)
+  for (const s of now) {
+    if (!p.hasAudience(s)) { e.app.delete(s); continue }
+    s.set("backup", false)
+    e.app.save(s)
+  }
+  return e.json(200, { left: all.length - now.length })
 })
 
 // Whatever the reason a share goes away, its files go too.
@@ -537,7 +571,7 @@ onRecordAfterUpdateSuccess((e) => {
   const p = require(`${__hooks}/lib/proveit.js`), action = e.record.getString("action")
   if (action === "remove video") {
     const s = p.byId(e.app, "shares", e.record.getString("share"))
-    if (s) e.app.delete(s)
+    if (s) p.takeDown(e.app, s)
   }
   if (action === "suspend person") {
     const u = p.byId(e.app, "users", e.record.getString("about"))

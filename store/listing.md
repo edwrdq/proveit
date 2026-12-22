@@ -14,7 +14,7 @@ Stopwatch, timer or pomodoro. Pause when you like. Switch apps or lock the phone
 
 Look back by day, week, month or all time. Every day is a strip of what you filmed: the longer the strip, the longer you worked.
 
-Your videos stay on your phone. Share one as a picture or a video, or send it to friends and groups inside the app, one session at a time. See who is working now, give kudos, or nudge a friend who is not.
+Your videos stay on your phone unless you turn on backup. Share one as a picture or a video, or send it to friends and groups inside the app, one session at a time. See who is working now, give kudos, or nudge a friend who is not.
 
 Free and open source. No ads, no tracking, and no account needed unless you want sync and friends.
 
@@ -23,7 +23,7 @@ Free and open source. No ads, no tracking, and no account needed unless you want
 
 ## Privacy answers
 
-Data linked to the person, used for app functionality only, never for tracking: email address, user ID, photos or videos (only sessions they share), other user content (tags and session times). Nothing else is collected.
+Data linked to the person, used for app functionality only, never for tracking: email address, user ID, photos or videos (only sessions they share, or all if they turn on backup), other user content (tags and session times). Nothing else is collected.
 
 ## Age rating answers
 

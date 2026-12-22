@@ -2,7 +2,7 @@ import AVFoundation
 import ProveitCore
 import SwiftUI
 
-/// Sends shared sessions to storage. iOS does the sending, also while the app is
+/// Sends shared and backed up sessions to storage. iOS does the sending, also while the app is
 /// asleep, and tries again after a lost connection. What is left to do is saved,
 /// so a restart goes on where it was.
 @MainActor
@@ -10,11 +10,16 @@ import SwiftUI
 final class Uploader: NSObject {
     struct Job: Codable, Equatable {
         var session: String
-        var friends: [String], groups: [String]
+        var friends: [String]?, groups: [String]? // nil: only a backup
+        var backup: Bool? // nil in jobs saved by older versions
         var length: Double, startedAt: Double, day: String, tag: String
         var share: String?
         var sent: Set<String> = [] // "video", "still"
         var error: String?
+        /// The server knows the wishes above. They can change while files are on their way.
+        var told: Bool?
+
+        func wants(_ other: Job) -> Bool { friends == other.friends && groups == other.groups && backup == other.backup && tag == other.tag }
     }
 
     private(set) var jobs: [Job] = []
@@ -38,6 +43,7 @@ final class Uploader: NSObject {
         self.files = files
         self.store = store
         super.init()
+        backsUp = (try? store.note("backup")) == "yes"
         if let text = (try? store.note("uploads")).flatMap({ $0 }), let old = try? JSONDecoder().decode([Job].self, from: Data(text.utf8)) { jobs = old }
     }
 
@@ -54,22 +60,59 @@ final class Uploader: NSObject {
     }
 
     func share(_ session: Session, tag: String?, friends: [String], groups: [String]) {
-        jobs.removeAll { $0.session == session.id }
-        jobs.append(Job(session: session.id, friends: friends, groups: groups, length: session.length,
-                        startedAt: session.startedAt.timeIntervalSince1970 * 1000, day: session.day, tag: tag ?? ""))
-        save()
+        want(session) {
+            $0.friends = friends
+            $0.groups = groups
+            $0.tag = tag ?? ""
+        }
         Task { await run(session.id) }
     }
 
+    /// Adds a job, or changes the one there is.
+    private func want(_ session: Session, _ change: (inout Job) -> Void) {
+        if job(session.id) == nil {
+            jobs.append(Job(session: session.id, length: session.length,
+                            startedAt: session.startedAt.timeIntervalSince1970 * 1000, day: session.day, tag: ""))
+        }
+        update(session.id) {
+            change(&$0)
+            $0.told = false
+            $0.error = nil
+        }
+    }
+
+    /// For a session that is deleted.
     func cancel(_ session: String) {
         jobs.removeAll { $0.session == session }
         save()
+        stop([session])
+    }
+
+    /// Unsharing. The backup, if there is one, goes on.
+    func cancelSharing(_ session: String) {
+        guard job(session)?.backup == true else { cancel(session); return }
+        update(session) {
+            $0.friends = nil
+            $0.groups = nil
+            $0.told = false
+            $0.sent = []
+        }
+        stop([session])
+    }
+
+    private func stop(_ sessions: Set<String>) {
+        background.getAllTasks { $0.filter { sessions.contains(String(($0.taskDescription ?? "").prefix { $0 != "/" })) }.forEach { $0.cancel() } }
     }
 
     /// What was waiting belongs to the account that is gone now.
     func cancelAll() {
         jobs = []
         save()
+        // The next account decides about backup for itself.
+        backsUp = false
+        saved = nil
+        problem = nil
+        try? store.setNote("backup", nil)
         background.getAllTasks { $0.forEach { $0.cancel() } }
     }
 
@@ -80,12 +123,119 @@ final class Uploader: NSObject {
         for job in jobs where !running.contains(job.session) { await run(job.session) }
     }
 
+    // MARK: backup
+
+    /// Off until the person turns it on, on each phone and for each account.
+    private(set) var backsUp = false
+    /// What the server has: the id there for each session. nil until it has said so.
+    private(set) var saved: [String: String]?
+    /// Why backing up has stopped, such as "your space is full".
+    private(set) var problem: String?
+    /// How many are still to be fetched, while that goes on.
+    private(set) var fetching: Int?
+    @ObservationIgnored private var refused: Set<String> = []
+    @ObservationIgnored private var sweeping = false
+    @ObservationIgnored private var again = false
+
+    private struct Backups: Decodable {
+        struct Row: Decodable { let id: String; let session: String }
+        let saved: [Row], refused: [String]
+    }
+
+    func loadBackups() async throws {
+        let got: Backups = try await account.ask { try await $0.get("/api/proveit/backups") }
+        saved = Dictionary(got.saved.map { ($0.session, $0.id) }) { a, _ in a }
+        refused.formUnion(got.refused)
+    }
+
+    func setBackup(_ on: Bool) {
+        backsUp = on
+        problem = nil
+        try? store.setNote("backup", on ? "yes" : nil)
+        guard !on else { return }
+        // What the server has stays there until it is deleted on purpose.
+        let only = jobs.filter { $0.backup == true && $0.friends == nil }.map(\.session)
+        jobs.removeAll { only.contains($0.session) }
+        for i in jobs.indices where jobs[i].backup == true { jobs[i].backup = nil }
+        save()
+        stop(Set(only))
+    }
+
+    /// Sends every video that is not there yet, the newest first. Called when the
+    /// app opens and when a video is made.
+    func backUp(_ sessions: () -> [Session]) async {
+        guard backsUp, account.isSignedIn else { return }
+        if sweeping { again = true; return }
+        sweeping = true
+        defer { sweeping = false }
+        problem = nil
+        repeat {
+            again = false
+            do { try await loadBackups() } catch { return }
+            for session in sessions().sorted(by: { $0.startedAt > $1.startedAt }) {
+                guard backsUp else { return }
+                guard saved?[session.id] == nil, !refused.contains(session.id), job(session.id)?.backup != true,
+                      files.exists(files.video(session.id)) else { continue }
+                want(session) { $0.backup = true }
+                await run(session.id)
+                // Full or offline: the others would fare no better now.
+                if problem != nil { return }
+                if let job = job(session.id), job.share == nil, job.error == nil, !busy.contains(session.id) { return }
+            }
+        } while again
+    }
+
+    /// Sessions whose video is on the server but not on this phone.
+    func missing(_ sessions: [Session]) -> [Session] {
+        sessions.filter { saved?[$0.id] != nil && !files.exists(files.video($0.id)) && !files.exists(files.frames($0.id)) }
+    }
+
+    /// Fetches those. If it is cut short, asking again fetches the rest.
+    func bringBack(_ sessions: [Session]) async throws {
+        guard fetching == nil else { return }
+        defer { fetching = nil }
+        for (i, session) in sessions.enumerated() {
+            guard let id = saved?[session.id] else { continue }
+            fetching = sessions.count - i
+            let links = try await account.links(id)
+            // The still first: a video that is there counts as done.
+            for (link, place) in [(links.still, files.still(session.id)), (links.video, files.video(session.id))] {
+                let (loaded, response) = try await URLSession.shared.download(from: link)
+                defer { try? FileManager.default.removeItem(at: loaded) }
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ServerError(status: 0, message: "did not work") }
+                // Deleted here in the meantime.
+                guard try store.session(session.id) != nil else { break }
+                try FileManager.default.createDirectory(at: files.folder(session.id), withIntermediateDirectories: true)
+                try? FileManager.default.removeItem(at: place)
+                try FileManager.default.moveItem(at: loaded, to: place)
+            }
+        }
+    }
+
+    /// Turns backup off as well, or everything would be sent again.
+    func deleteBackups() async throws {
+        struct Answer: Decodable { let left: Int }
+        setBackup(false)
+        while true {
+            let answer: Answer = try await account.ask { try $0.decode(try await $0.call("DELETE", "/api/proveit/backups")) }
+            if answer.left == 0 { break }
+        }
+        try await loadBackups()
+    }
+
+    // MARK: sending
+
     private func small(_ session: String) -> URL { files.folder(session).appending(path: "share.mp4") }
 
     private func run(_ session: String) async {
         guard busy.insert(session).inserted else { return }
         defer { busy.remove(session) }
-        guard let job = job(session) else { return }
+        while let job = job(session), await send(job) {}
+    }
+
+    /// True if the wishes changed meanwhile, so that it has to be done again.
+    private func send(_ job: Job) async -> Bool {
+        let session = job.session
         do {
             let video = small(session), still = files.folder(session).appending(path: "share.jpg")
             if !files.exists(video) {
@@ -96,16 +246,24 @@ final class Uploader: NSObject {
 
             struct Slot: Decodable { let url: URL; let headers: [String: String] }
             struct Answer: Decodable { let id: String; let ready: Bool; let video: Slot?; let still: Slot? }
-            let body: [String: JSON] = [
-                "session": .string(session), "friends": .strings(job.friends), "groups": .strings(job.groups),
-                "tag": .string(job.tag), "length": .number(job.length), "startedAt": .number(job.startedAt), "day": .string(job.day),
+            var body: [String: JSON] = [
+                "session": .string(session), "length": .number(job.length), "startedAt": .number(job.startedAt), "day": .string(job.day),
                 "videoBytes": .number(size(video)), "stillBytes": .number(size(still)),
             ]
+            if let friends = job.friends, let groups = job.groups {
+                body["friends"] = .strings(friends)
+                body["groups"] = .strings(groups)
+                body["tag"] = .string(job.tag)
+            }
+            if job.backup == true { body["backup"] = .bool(true) }
             let answer: Answer = try await account.ask { try $0.decode(try await $0.call("POST", "/api/proveit/shares", body)) }
-            update(session) { $0.share = answer.id; $0.error = nil }
-            if answer.ready { finish(session); return }
+            let moving = Set(await background.allTasks.compactMap(\.taskDescription))
+            guard let now = self.job(session) else { return false } // cancelled
+            update(session) { $0.share = answer.id; $0.error = nil; $0.told = now.wants(job) }
+            guard now.wants(job) else { return true }
+            if answer.ready { finish(session); return false }
             for (part, slot, file) in [("video", answer.video, video), ("still", answer.still, still)] {
-                guard let slot, job.sent.contains(part) == false else { continue }
+                guard let slot, !now.sent.contains(part), !moving.contains("\(session)/\(part)") else { continue }
                 var request = URLRequest(url: slot.url)
                 request.httpMethod = "PUT"
                 request.setValue(slot.headers["Content-Type"], forHTTPHeaderField: "Content-Type")
@@ -116,10 +274,21 @@ final class Uploader: NSObject {
             await confirm(session)
         } catch let error as ServerError {
             // Offline is not an error, only later. Anything else needs the person.
-            if !error.isOffline { update(session) { $0.error = error.message } }
+            if !error.isOffline { failed(session, error.message, full: error.status == 507) }
         } catch {
-            update(session) { $0.error = "could not prepare the video" }
+            failed(session, "could not prepare the video", full: false)
         }
+        return false
+    }
+
+    /// The share page shows what went wrong there. A backup has no page, so a full
+    /// server shows in settings, and one bad video is left out until the next launch.
+    private func failed(_ session: String, _ message: String, full: Bool) {
+        guard let job = job(session) else { return }
+        if job.backup == true {
+            if full { problem = message } else { refused.insert(session) }
+        }
+        if job.friends == nil { jobs.removeAll { $0.session == session }; save() } else { update(session) { $0.error = message } }
     }
 
     private func size(_ file: URL) -> Double {
@@ -127,9 +296,11 @@ final class Uploader: NSObject {
     }
 
     private func confirm(_ session: String) async {
-        guard let job = job(session), let share = job.share, job.sent.count == 2 else { return }
+        guard let job = job(session), let share = job.share, job.told == true, job.sent.count == 2 else { return }
         do {
             try await account.ask { try await $0.call("POST", "/api/proveit/shares/\(share)/ready") }
+            // Somebody was picked in the meantime: that is still to be sent.
+            if let now = self.job(session), !now.wants(job) { return }
             finish(session)
         } catch let error as ServerError where !error.isOffline {
             update(session) { $0.sent = [] } // not all there: send again next time
@@ -137,6 +308,7 @@ final class Uploader: NSObject {
     }
 
     private func finish(_ session: String) {
+        if let job = job(session), job.backup == true { saved?[session] = job.share }
         jobs.removeAll { $0.session == session }
         save()
         try? FileManager.default.removeItem(at: small(session))
@@ -176,20 +348,25 @@ extension Uploader: URLSessionTaskDelegate {
 }
 
 enum Shrink {
-    /// 540 wide at about 1.5 Mbit/s: half a minute is some 6 MB.
+    /// The copy to send. Videos made by older versions are larger and get smaller first.
     static func video(_ source: URL, to file: URL) async throws {
         let draft = file.deletingLastPathComponent().appending(path: "share-draft.mp4")
         try? FileManager.default.removeItem(at: draft)
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw Film.Failure.badVideo }
         let size = try await track.load(.naturalSize), width = min(540, size.width)
+        if size.width <= 540 {
+            try FileManager.default.copyItem(at: source, to: draft) // costs no space on Apple's file system
+            _ = try FileManager.default.replaceItemAt(file, withItemAt: draft)
+            return
+        }
         let height = (size.height * width / size.width / 2).rounded() * 2
         let reader = try AVAssetReader(asset: asset), writer = try AVAssetWriter(outputURL: draft, fileType: .mp4)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_500_000, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Film.bitRate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
         writer.shouldOptimizeForNetworkUse = true
         reader.add(output)
         writer.add(input)

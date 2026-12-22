@@ -28,7 +28,7 @@ eddy knows Go and some TypeScript. Swift is new: comment what a Go developer wou
 - Tags: one per session. Add, rename, delete.
 - Filming: one frame every 5 seconds, played at 30 fps, so 1h 24m becomes 34 seconds.
 - Pause stops both the clock and the filming.
-- Private by default: frames and videos stay on the phone unless that session is shared. Sharing is chosen per session, never automatic.
+- Private by default: frames and videos stay on the phone unless that session is shared. Sharing is chosen per session, never automatic. Backup (asked for later) is a switch, off by default, and shows videos to nobody else.
 - Sessions and tags sync through a backend anyone can host. Without an account or a connection, everything else still works.
 - Friends and groups: share sessions, see who is working now, give kudos, nudge.
 - Leave out: leaderboards or any ranking of friends, streaks, app blocking, push notifications.
@@ -48,6 +48,7 @@ While away, a Live Activity shows the running time on the lock screen and in the
 - Friends see that I'm working, my tag and my running time only after I turn that on. The app asks when I add my first friend.
 - A nudge says `proveit???`. One per friend per day. Nudges can be turned off.
 - Reminders (asked for later): days and one time, made on the phone, and none on a day with work. They say `proveit???`.
+- One video everywhere, 540 x 960 at 1.5 Mbit/s: on the phone, shared and backed up. 500 MB a person on the server.
 - If the app was killed during a session, the next launch offers to carry on or to end it at the last moment the app was running. No saved frame is lost.
 
 ## Design

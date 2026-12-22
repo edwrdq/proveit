@@ -20,8 +20,9 @@ struct SettingsView: View {
                     }
                     either("friends see when I work", "yes", "no", me.showsWorking, u) { try await model.showWorking($0) }
                     either("nudges", "yes", "no", !me.refusesNudges, u) { try await account.change(["refusesNudges": .bool(!$0)]) }
+                    backup(u)
                     if me.usedBytes > 0 {
-                        Text("shared videos use \(Int(me.usedBytes / 1e6)) of \(Int(me.totalBytes / 1e6)) mb").font(.words(22 * u))
+                        Text("\(Int((me.usedBytes / 1e6).rounded(.up))) of \(Int(me.totalBytes / 1e6)) mb used").font(.words(22 * u))
                     }
                     if !me.blocked.isEmpty {
                         VStack(alignment: .leading, spacing: 0) {
@@ -47,7 +48,7 @@ struct SettingsView: View {
                     Text("to use another server, sign out first").font(.words(18 * u))
                 }
                 // Deletes what is on the server. Sessions on the phone stay.
-                ActionWord("delete account", u, asks: "delete the account and all I shared") {
+                ActionWord("delete account", u, asks: "delete the account, shares and backups") {
                     try await account.deleteAccount()
                     model.path = []
                 }
@@ -55,7 +56,36 @@ struct SettingsView: View {
             .padding(.horizontal, 26 * u)
         }
         .sheet(item: $file) { ActivitySheet(file: $0.url).presentationDetents([.medium, .large]) }
-        .task { try? await account.loadMe() }
+        .task {
+            try? await account.loadMe()
+            try? await model.uploader.loadBackups()
+        }
+    }
+
+    private func backup(_ u: CGFloat) -> some View {
+        let up = model.uploader, waiting = up.jobs.filter { $0.backup == true }.count, missing = up.missing(model.sessions)
+        return VStack(alignment: .leading, spacing: 0) {
+            either("back up my lapses", "yes", "no", up.backsUp, u) {
+                up.setBackup($0)
+                if $0 { model.backUpSoon() }
+            }
+            if let problem = up.problem {
+                Text(problem).font(.words(22 * u))
+            } else if up.backsUp, waiting > 0 {
+                Text("\(waiting) to go").font(.words(22 * u))
+            }
+            if let left = up.fetching {
+                Text("getting \(left)").font(.words(24 * u)).frame(minHeight: 44)
+            } else if !missing.isEmpty {
+                ActionWord("get \(missing.count) back", u) { try await up.bringBack(missing) }
+            }
+            if up.saved?.isEmpty == false {
+                ActionWord("delete backups", u, asks: "really delete backups") {
+                    try await up.deleteBackups()
+                    try await model.account.loadMe()
+                }
+            }
+        }
     }
 
     private func either(_ title: String, _ a: String, _ b: String, _ isA: Bool, _ u: CGFloat, _ set: @escaping (Bool) async throws -> Void) -> some View {
@@ -106,7 +136,7 @@ struct AudienceView: View {
                     .disabled(friends.isEmpty && groups.isEmpty)
                     if let old {
                         ActionWord("unshare", u, asks: "really unshare") {
-                            model.uploader.cancel(session.id)
+                            model.uploader.cancelSharing(session.id)
                             try await account.act("DELETE", "/shares/\(old.id)")
                             dismiss()
                         }

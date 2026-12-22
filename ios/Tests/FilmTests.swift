@@ -26,7 +26,7 @@ struct FilmTests {
         let asset = AVURLAsset(url: files.video("a"))
         #expect(abs(try await asset.load(.duration).seconds - 2) < 0.01)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
-        #expect(try await track.load(.naturalSize) == CGSize(width: 720, height: 1280))
+        #expect(try await track.load(.naturalSize) == CGSize(width: 540, height: 960))
         let format = try #require(try await track.load(.formatDescriptions).first)
         #expect(CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264)
         #expect(!files.exists(files.frames("a")))
@@ -60,11 +60,36 @@ struct FilmTests {
         #expect(await Film.make("c", files) == .nothingFilmed)
     }
 
-    @Test func theSharedCopyIsSmallerAndComplete() async throws {
+    @Test func theSharedCopyIsTheSameVideo() async throws {
         try film(45, "e")
         #expect(await Film.make("e", files) == .ready)
+        let copy = files.folder("e").appending(path: "share.mp4")
+        try await Shrink.video(files.video("e"), to: copy)
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: files.video("e")))
+    }
+
+    /// Videos made before they were 540 wide.
+    @Test func anOldLargeVideoIsSharedSmallerAndComplete() async throws {
+        try files.prepare("e")
+        let large = files.video("e"), writer = try AVAssetWriter(outputURL: large, fileType: .mp4)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 720, AVVideoHeightKey: 1280])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: 720, kCVPixelBufferHeightKey as String: 1280])
+        writer.add(input)
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        for i in 0..<45 {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            var buffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &buffer)
+            #expect(adaptor.append(try #require(buffer), withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)))
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
         let small = files.folder("e").appending(path: "share.mp4")
-        try await Shrink.video(files.video("e"), to: small)
+        try await Shrink.video(large, to: small)
         let track = try #require(try await AVURLAsset(url: small).loadTracks(withMediaType: .video).first)
         #expect(try await track.load(.naturalSize) == CGSize(width: 540, height: 960))
         #expect(await Film.check(small, frames: 45))

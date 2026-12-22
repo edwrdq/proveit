@@ -90,6 +90,26 @@ function usedBytes(app, owner) {
   return many(app, "shares", "owner = {:owner}", { owner }).reduce((n, s) => n + s.getInt("videoBytes") + s.getInt("stillBytes"), 0)
 }
 
+const hasAudience = (share) => share.getStringSlice("friends").length + share.getStringSlice("groups").length > 0
+
+function makePrivate(app, share) {
+  share.set("friends", [])
+  share.set("groups", [])
+  app.save(share)
+  for (const k of many(app, "kudos", "share = {:s}", { s: share.id })) app.delete(k)
+}
+
+/** The files go. The row stays, so that a phone with backup on cannot send the video again. */
+function takeDown(app, share) {
+  share.set("hidden", true)
+  share.set("ready", true)
+  share.set("backup", false)
+  share.set("videoBytes", 0)
+  share.set("stillBytes", 0)
+  makePrivate(app, share)
+  dropFiles(app, share.getString("key"))
+}
+
 /** Deletes a share's files now, and later if storage does not answer. */
 function dropFiles(app, folder) {
   for (const name of ["video.mp4", "still.jpg"]) {
@@ -128,5 +148,5 @@ function leave(app, group, user) {
 
 module.exports = {
   s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
-  visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, dropFiles, unfriend, leave,
+  visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, hasAudience, makePrivate, takeDown, dropFiles, unfriend, leave,
 }
