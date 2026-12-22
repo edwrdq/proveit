@@ -28,7 +28,7 @@ function shot($name) {
   $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$out\$name.png"); $g.Dispose(); $i.Dispose()
 }
 function press($x, $y, $hold = 40, $rest = 700) { $r = rect; [W]::SetCursorPos($r.Left + $x, $r.Top + $y) | Out-Null; Start-Sleep -Milliseconds 150; [W]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds $hold; [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds $rest }
-function type($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 600 }
+function enter($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 600 }
 function open { $script:app = Start-Process $exe -PassThru -RedirectStandardError "$out\stderr.txt"; for ($i = 0; $i -lt 80 -and -not [W]::IsWindowVisible([W]::FindWindow("SunAwtFrame", "proveit")); $i++) { Start-Sleep -Milliseconds 250 }; Start-Sleep 3; [W]::SetForegroundWindow([W]::FindWindow("SunAwtFrame", "proveit")) | Out-Null }
 function files($f) { @(Get-ChildItem -Recurse $data -Filter $f -ErrorAction SilentlyContinue) }
 
@@ -40,7 +40,7 @@ check "is in the start menu" ((Get-ChildItem -Recurse "$env:APPDATA\Microsoft\Wi
 $env:PROVEIT_CAMERA = "-re -f lavfi -i testsrc=size=640x360:rate=10"
 $data = "$env:LOCALAPPDATA\io.github.edwrdq.proveit"
 open; shot "01-start"; $r = rect; check "window is $($r.Right - $r.Left) x $($r.Bottom - $r.Top)" (($r.Right - $r.Left) -eq 1200)
-press 85 206; type "chem{ENTER}"; press 275 443; type "7{ENTER}"; shot "02-chosen"
+press 85 206; enter "chem{ENTER}"; press 275 443; enter "7{ENTER}"; shot "02-chosen"
 press 85 320; press 1050 600 40 12000; shot "03-recording"
 check "frames are kept: $((files '*.jpg').Count)" ((files "*.jpg").Count -ge 2)
 check "the computer stays awake" ((powercfg /requests | Out-String) -match "proveit")
