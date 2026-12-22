@@ -36,6 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { label: small, device: iPhone SE (3rd generation) }
           - { label: medium, device: iPhone 17 }
           - { label: large, device: iPhone 17 Pro Max }
     steps:

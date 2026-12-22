@@ -1,17 +1,44 @@
 # proveit
 
-A free, open-source iPhone app that records a study or work session as a timelapse. In early development.
+A free, open-source iPhone app that records a study or work session as a timelapse. Pick a tag, press the red circle, put the phone down facing you, work. At the end there is a short video, the time, and something to share.
 
-## Put it on your iPhone from Linux
+- Stopwatch, timer or pomodoro. One picture every 5 seconds, played at 30 a second: 1h 24m becomes 34 seconds.
+- Leaving the app or locking the phone never stops the clock. The video skips that part.
+- Everything stays on the phone unless you share that session. No ads, no tracking.
+- With an account, sessions sync between devices and can be shared with friends and groups. The app works fully without one.
 
-Needs `gh` (signed in), `usbmuxd` and [xtool](https://github.com/xtool-org/xtool) 1.26.0.
+Native Swift and SwiftUI, iOS 17 and up. Not on the App Store yet.
 
-    scripts/phone
+## What is where
 
-GitHub Actions builds the app. The script downloads the newest build from `main`, signs it with your Apple ID and installs it over USB. With a free Apple ID the app stops opening after 7 days: run the script again, and do not delete the app first.
+| | |
+|---|---|
+| `ios/ProveitCore` | sessions, storage and sync, without any UI |
+| `ios/App`, `ios/LiveActivity` | the app and its Live Activity |
+| `server` | the backend: [how to host it, and how other apps can use it](server/README.md) |
+| `design` | the approved screens and the drawn shapes |
 
-## Work on it from a Mac
+## Build it on a Mac
+
+Needs Xcode 26.
 
     brew install xcodegen
     xcodegen --spec ios/project.yml
     open ios/proveit.xcodeproj
+
+Set `ProveitServer` in `ios/project.yml` to your server's address, or leave it empty and the app asks.
+
+## Put it on your iPhone from Linux
+
+Apple's SDKs may only be used on Apple computers, so GitHub Actions builds the app and Linux only signs and installs it. Needs `gh` (signed in), `usbmuxd` and [xtool](https://github.com/xtool-org/xtool) 1.26.0.
+
+    scripts/phone
+
+With a free Apple ID the app stops opening after 7 days. Run the script again, and do not delete the app first: that would delete the sessions too.
+
+## Test
+
+    scripts/test-core     # sessions, storage and sync. Needs Docker.
+    server/test/run       # the server. Needs Node 22, Docker and PocketBase.
+
+GitHub Actions also runs the app's tests and takes a picture of every screen.

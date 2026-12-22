@@ -7,6 +7,8 @@ images=$PWD/design/screens/images
 id=io.github.edwrdq.proveit
 mkdir -p "$out"
 
+# Older phones are not set up on the runner, only known to it.
+xcrun simctl list devices available | grep -qF "    $device (" || xcrun simctl create "$device" "$device" >/dev/null
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
