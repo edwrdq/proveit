@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F3EDE0</color>
+    <color name="icon_paper">#F3EDE0</color>
+    <!-- What shows for a moment before the first screen is drawn. -->
+    <style name="Paper" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">#17130F</item>
+    </style>
+</resources>

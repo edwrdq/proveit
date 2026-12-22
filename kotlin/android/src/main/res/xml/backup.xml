@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup><exclude domain="file" path="." /><exclude domain="database" path="." /><exclude domain="sharedpref" path="." /></cloud-backup>
+    <!-- From an old phone straight to a new one: everything but the sign-in. -->
+    <device-transfer><exclude domain="file" path="account" /></device-transfer>
+</data-extraction-rules>

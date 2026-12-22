@@ -74,7 +74,7 @@ abstract class SharedModel(val files: Files, protected val store: Store, sound: 
     var tags by mutableStateOf(store.tags()); private set
     var sessions by mutableStateOf<List<Session>>(emptyList()); private set
     var choice by mutableStateOf(load()); private set
-    var face by mutableStateOf(Face("0", "00", null)); private set
+    var face by mutableStateOf(Face("0", "00", null)); protected set
     // Kept here so that going back from a day finds the same week.
     var period by mutableStateOf(Period.WEEK)
     var offset by mutableStateOf(0)

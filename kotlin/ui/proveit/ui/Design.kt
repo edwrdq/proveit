@@ -5,11 +5,13 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.*
@@ -21,6 +23,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -108,9 +112,9 @@ fun wordStyle(size: Number) = TextStyle(Palette.ink, (size.toFloat() * LocalText
 
 /** Something to press that is only its own words: no box and no shade. */
 @Composable
-fun Press(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, content: @Composable BoxScope.() -> Unit) =
+fun Press(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, onHold: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit) =
     Box(modifier.semantics { contentDescription = label; if (picked != null) selected = picked }
-        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick), content = content)
+        .combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onLongClick = onHold, onLongClickLabel = if (onHold != null) "change" else null, onClick = onClick), content = content)
 
 private fun resource(name: String) = object {}.javaClass.getResourceAsStream("/$name")!!.bufferedReader().readText()
 private fun svg(d: String) = PathParser().parsePathString(d).toPath()
@@ -155,7 +159,7 @@ fun Modifier.penCircle(shown: Boolean, size: PenSize, shape: Int, color: Color =
 
 private fun strokes(file: String) = Regex(" d=\"([^\"]+)\"").findAll(resource(file)).map { svg(it.groupValues[1]) }.toList()
 private val wordmark: List<Path> by lazy { strokes("wordmark-full.svg") }
-private val shortWordmark: List<Path> by lazy { strokes("wordmark.svg") }
+internal val shortWordmark: List<Path> by lazy { strokes("wordmark.svg") }
 internal val questionMarks: List<Path> by lazy { strokes("question-marks.svg") }
 private var written = false // once per launch
 
@@ -220,6 +224,7 @@ fun Field(label: String, start: String, size: Number, modifier: Modifier = Modif
                     else -> false
                 }
             },
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (digits) KeyboardType.Number else KeyboardType.Text, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { leave(text.text) }),
         singleLine = true, cursorBrush = SolidColor(Palette.ink),
         textStyle = wordStyle(size)) }
 }
@@ -232,3 +237,6 @@ fun QuestionMarks(modifier: Modifier) = Canvas(modifier) {
     drawContext.transform.translate(-795f, -52f)
     for (path in questionMarks) pen(path, 1f, Palette.ink, 15f)
 }
+
+/** One of the pen circles in its box of 200 x 100, for something that draws it by itself. */
+fun penShape(size: PenSize, shape: Int): Path = penShapes.getValue(size)[shape]
