@@ -1,0 +1,49 @@
+# Builds the App Store version. Started by hand: Actions > release > Run workflow.
+# Nothing goes to Apple unless "upload" is ticked.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "version, such as 1.0", required: true }
+      upload: { description: "upload to App Store Connect", type: boolean, default: false }
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: release # keep the secrets here, so that only this job sees them
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      VERSION: ${{ inputs.version }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+      KEY: ${{ secrets.APPSTORE_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: no diagnostics in the App Store version
+        run: |
+          sed -i '' 's/Release: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIAGNOSTICS }/Release: {}/' ios/project.yml
+          ! grep -q 'Release: .*DIAGNOSTICS' ios/project.yml
+      - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - name: archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/key" && printf '%s' "$KEY" > "$RUNNER_TEMP/key/AuthKey.p8"
+          xcodebuild archive -quiet -project ios/proveit.xcodeproj -scheme proveit \
+            -destination 'generic/platform=iOS' -archivePath build/proveit.xcarchive \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: export, and upload if asked
+        env:
+          DESTINATION: ${{ inputs.upload && 'upload' || 'export' }}
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" -c "Add :destination string $DESTINATION" \
+            -c "Add :teamID string $TEAM_ID" -c "Add :signingStyle string automatic" build/options.plist
+          xcodebuild -exportArchive -archivePath build/proveit.xcarchive -exportPath build/export \
+            -exportOptionsPlist build/options.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/key"
