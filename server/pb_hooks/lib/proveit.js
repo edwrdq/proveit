@@ -155,14 +155,54 @@ const countdown = 5000 // long enough for every phone to hear of it
 /** When a room is over at the latest: the end of the timer. The others take newcomers for 4 hours. */
 const roomEnds = (r) => r.getInt("startsAt") + (r.getString("mode") === "timer" ? r.getInt("work") * 60e3 : 4 * 3600e3)
 
-/** The group's room, or null. One that is over or that everybody left is deleted here. */
+/** The group's room, or null. One that is over or that everybody left is deleted here,
+    but not while somebody still talks in it: a pause makes a session end later than its room. */
 function room(app, group, now) {
   const r = one(app, "rooms", "group = {:group}", { group })
   if (!r) return null
   const started = r.getInt("startsAt") > 0
   if (seats(app, r, now).length > 0 && (!started || now < roomEnds(r))) return r
-  app.delete(r)
+  if (!talking(app, r, now).length) app.delete(r)
   return null
+}
+
+const voices = 6 // everybody is connected to everybody else, which gets heavy for a phone
+/** The seats with voice on. */
+function talking(app, r, now) {
+  return many(app, "seats", "room = {:r} && call != ''", { r: r.id }, "created").filter((s) => now - s.getInt("heard") < waitSeconds * 1000)
+}
+
+/** One request does it all: I am here, my notes for the others, and theirs for me. */
+function voice(app, me, group, b, now) {
+  const r = isMember(app, group, me) && one(app, "rooms", "group = {:group}", { group })
+  const seat = r && one(app, "seats", "room = {:r} && user = {:u}", { r: r.id, u: me })
+  if (!seat) throw new NotFoundError("not found")
+  const call = str(b.call, 40)
+  if (!call) throw new BadRequestError("call is missing")
+  const others = talking(app, r, now).filter((s) => s.getString("user") !== me)
+  // Only for somebody new, or a full call would throw people out.
+  if (seat.getString("call") !== call) {
+    if (others.length >= voices) throw new BadRequestError("voice is full")
+    seat.set("notes", {})
+  }
+  seat.set("call", call)
+  seat.set("muted", b.muted === true)
+  seat.set("heard", now)
+  if (b.notes && typeof b.notes === "object") {
+    const notes = {}
+    for (const s of others) {
+      const u = s.getString("user"), note = b.notes[u]
+      if (typeof note === "string" && note.length <= 60000) notes[u] = note
+    }
+    seat.set("notes", notes)
+  }
+  app.save(seat)
+  return {
+    people: others.filter((s) => !blocked(app, me, s.getString("user"))).map((s) => {
+      const notes = JSON.parse(s.getString("notes") || "{}") || {}
+      return { ...person(byId(app, "users", s.getString("user"))), call: s.getString("call"), muted: s.getBool("muted"), note: notes[me] || null }
+    }),
+  }
 }
 
 function seats(app, r, now) {
@@ -203,15 +243,16 @@ function describeRoom(app, r, me, now) {
       }
     }
   }
-  const people = seats(app, r, now).map((s) => s.getString("user"))
+  const people = seats(app, r, now).map((s) => s.getString("user")), voice = {}
+  for (const s of talking(app, r, now)) if (!blocked(app, me, s.getString("user"))) voice[s.getString("user")] = s.getBool("muted") ? "muted" : "on"
   return {
-    id: r.id, mode, work, rest, started: start > 0 && start <= now, startsIn, left, here: people.includes(me),
+    id: r.id, mode, work, rest, started: start > 0 && start <= now, startsIn, left, here: people.includes(me), voice,
     people: people.filter((id) => id === me || !blocked(app, me, id)).map((id) => person(byId(app, "users", id))),
   }
 }
 
 module.exports = {
-  countdown, room, setMode, sit, describeRoom,
+  countdown, room, setMode, sit, describeRoom, voice,
   s3, limits, one, many, byId, me, named, body, str, friendship, areFriends, blocked, isMember, canSee,
   visibleShare, ownShare, person, code, cleanName, cleanTag, usedBytes, hasAudience, makePrivate, takeDown, dropFiles, unfriend, leave,
 }

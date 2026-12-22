@@ -77,6 +77,8 @@ struct Room: Codable, Hashable {
     let left: Double? // seconds, in a timer that has begun
     let here: Bool
     let people: [Person]
+    /// Who has voice on, by id: "on" or "muted". An older server does not say.
+    var voice: [String: String]?
 
     /// "50 minutes", "25 / 5" or "stopwatch".
     var words: String {

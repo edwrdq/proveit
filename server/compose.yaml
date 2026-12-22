@@ -39,7 +39,7 @@ services:
       - --log-min-level=warning # so that nobody's address is written down
       - --listening-port=3478
       - --min-port=49160
-      - --max-port=49359
+      - --max-port=49659
       - --external-ip=${TURN_IP:-}
       - --realm=${DOMAIN}
       - --fingerprint
@@ -49,8 +49,8 @@ services:
       # Voice only: 16 kB a second for each connection is plenty, and useless as a free proxy.
       - --max-bps=16000
       - --bps-capacity=2000000
-      - --user-quota=12
-      - --total-quota=180
+      - --user-quota=30
+      - --total-quota=450
       - --no-tls
       - --no-tcp-relay
       - --no-multicast-peers

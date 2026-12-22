@@ -40,6 +40,7 @@ final class AppModel {
     let account: Account
     let uploader: Uploader
     let together: Together
+    let voice: Voice
     // Not part of what screens observe.
     @ObservationIgnored private let keeper: Keeper
     @ObservationIgnored private var ticker: Timer?
@@ -72,6 +73,7 @@ final class AppModel {
         account = Account(store: store, demo: demo)
         uploader = Uploader(account: account, files: files, store: store)
         together = Together(account: account)
+        voice = Voice(account: account)
         if let saved = try? store.note("choice"), let choice = try? JSONDecoder().decode(Choice.self, from: Data(saved.utf8)) {
             self.choice = choice
         }
@@ -181,6 +183,8 @@ final class AppModel {
         refresh()
         stage = .recording
         syncActivity()
+        // With voice on, the others can start it while this phone is locked.
+        if inBackground { notifyAtEnd() }
         ticker?.invalidate()
         ticker = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             // Timers fire on the main thread; this tells the compiler so.
@@ -205,8 +209,10 @@ final class AppModel {
         refresh()
     }
 
+    private var inBackground: Bool { UIApplication.shared.applicationState == .background }
+
     private func filmIfDue(_ session: Session, _ now: Date) {
-        guard UIApplication.shared.applicationState != .background,
+        guard !inBackground,
               let slot = session.frameSlot(at: now), slot > lastSlot else { return }
         // Ask once per slot, and again after 2 seconds if nothing came back.
         if let asked = askedSlot, asked.slot == slot, now.timeIntervalSince(asked.at) < 2 { return }
@@ -250,7 +256,8 @@ final class AppModel {
         ticker = nil
         camera.stop()
         Activities.end()
-        cancelNotification()
+        // During a voice chat the app runs in the background too. Then "done" must stay.
+        if !inBackground { cancelNotification() }
         account.report(nil, tag: nil)
         together.leave()
         syncSoon()
@@ -303,18 +310,18 @@ final class AppModel {
     func phaseChanged(_ phase: ScenePhase) {
         if phase == .active {
             scheduleReminders()
+            cancelNotification()
             Task { await refreshPeople() }
         }
         guard stage == .recording, let session = keeper.current else { return }
         Diagnostics.note("app \(phase)")
         switch phase {
         case .active:
-            cancelNotification()
             tick()
             syncActivity()
         case .background:
             attempt { try keeper.tick() }
-            if let end = session.timerEnd { notify(at: end, tag: tagName(session)) }
+            notifyAtEnd()
         default:
             break
         }
@@ -326,7 +333,9 @@ final class AppModel {
         account.report(session, tag: tagName(session))
     }
 
-    private func notify(at end: Date, tag: String?) {
+    private func notifyAtEnd() {
+        guard let session = keeper.current, let end = session.timerEnd else { return }
+        let tag = tagName(session)
         let content = UNMutableNotificationContent()
         content.title = "done"
         if let tag { content.body = tag }

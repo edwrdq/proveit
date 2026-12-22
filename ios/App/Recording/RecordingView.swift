@@ -22,6 +22,17 @@ struct RecordingView: View {
                     .accessibilityHint(dimmed ? "brightens the screen" : "dims the screen")
                     .accessibilityAddTraits([.isButton, .updatesFrequently])
 
+                if !dimmed, let group = model.together.group {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(model.voice.problem ?? model.voice.hears.map(\.username).joined(separator: "  "))
+                            .font(.words(24 * u)).lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        Spacer(minLength: 24 * u)
+                        VoiceWords(group: group, unit: u, color: Palette.paper, fromTheRight: true)
+                    }
+                    .foregroundStyle(Palette.paper)
+                    .padding(.horizontal, 26 * u)
+                    .frame(width: f.size.width, height: f.size.height - 96 * u, alignment: .bottom)
+                }
                 if !dimmed {
                     HStack(alignment: .firstTextBaseline) {
                         if let word = model.face.onBreak ? "break" : model.currentTag {

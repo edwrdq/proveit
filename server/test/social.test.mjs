@@ -1,5 +1,6 @@
 // Accounts and sharing, with a friend, a group member and a stranger.
 import assert from "node:assert/strict"
+import { createHmac } from "node:crypto"
 import { after, before, test } from "node:test"
 import { sleep, world } from "./world.mjs"
 
@@ -34,7 +35,8 @@ const sees = async (who, s) => {
 }
 
 before(async () => {
-  w = await world({ PROVEIT_LINK_MINUTES: "0.05", PROVEIT_MAX_TOTAL_MB: "3", PROVEIT_BLOCKED_WORDS: "badword" })
+  w = await world({ PROVEIT_LINK_MINUTES: "0.05", PROVEIT_MAX_TOTAL_MB: "3", PROVEIT_BLOCKED_WORDS: "badword", TURN_SECRET: "a secret for the relay", DOMAIN: "voice.example.com" })
+  w.turnSecret = "a secret for the relay"
   ;[ann, ben, cat, dan] = await Promise.all(["ann", "ben", "cat", "dan"].map(w.person))
   await befriend(ann, ben)
 })
@@ -321,6 +323,65 @@ test("studying together: everybody starts at once, and only the group knows", as
   assert.equal((await noa.call("GET", at)).body.room.id, s.id)
   await noa.call("DELETE", at)
   assert.equal((await lea.call("GET", at)).body.room, null)
+})
+
+test("voice: notes reach only the one they are for", async () => {
+  const [lea, max, noa] = await Promise.all(["lea2", "max2", "noa2"].map(w.person))
+  const g = (await lea.call("POST", "/groups", { name: "voices" })).body, at = `/groups/${g.id}/room`, voice = at + "/voice"
+  const code = (await lea.call("GET", "/feed")).body.groups[0].code
+  for (const who of [max, noa]) await who.call("POST", "/groups/join", { code })
+  assert.equal((await lea.call("POST", voice, { call: "a" })).status, 404) // no room yet
+  const { id } = (await lea.call("POST", at, { mode: "timer", work: 50 })).body
+  for (const who of [max, noa]) await who.call("POST", at)
+  assert.equal((await dan.call("POST", voice, { call: "x" })).status, 404)
+  assert.equal((await lea.call("POST", voice, {})).status, 400)
+
+  const first = (await lea.call("POST", voice, { call: "a", relay: true })).body
+  assert.deepEqual(first.people, [])
+  const { username, password, urls } = first.relay
+  assert.equal(password, createHmac("sha1", w.turnSecret).update(username).digest("base64"))
+  assert.ok(Math.abs(parseInt(username) - Date.now() / 1000 - 12 * 3600) < 10 && urls.includes("turn:voice.example.com:3478?transport=udp"))
+  await max.call("POST", voice, { call: "b", muted: true })
+  await noa.call("POST", voice, { call: "c" })
+  await lea.call("POST", voice, { call: "a", notes: { [max.id]: "for max", [dan.id]: "for a stranger" } })
+  const [m, n] = await Promise.all([[max, "b"], [noa, "c"]].map(async ([who, call]) => (await who.call("POST", voice, { call })).body))
+  assert.equal(m.relay, undefined)
+  assert.deepEqual(m.people.map((x) => [x.username, x.call, x.note]), [["lea2", "a", "for max"], ["noa2", "c", null]])
+  assert.deepEqual(n.people.map((x) => [x.username, x.note]), [["lea2", null], ["max2", null]])
+  assert.equal(JSON.stringify([n, (await noa.call("GET", at)).body, (await dan.call("GET", "/feed")).body]).includes("for "), false)
+  // Without notes in the request the old ones stay. A new call starts without any.
+  await lea.call("POST", voice, { call: "a", muted: true })
+  assert.equal((await max.call("POST", voice, { call: "b" })).body.people[0].note, "for max")
+  assert.deepEqual((await max.call("GET", at)).body.room.voice, { [lea.id]: "muted", [max.id]: "on", [noa.id]: "on" })
+  await lea.call("POST", voice, { call: "a2" })
+  assert.equal((await max.call("POST", voice, { call: "b" })).body.people[0].note, null)
+
+  // Blocked people do not hear each other.
+  await noa.call("POST", "/blocks", { user: lea.id })
+  assert.deepEqual((await lea.call("POST", voice, { call: "a2" })).body.people.map((x) => x.username), ["max2"])
+  assert.deepEqual((await noa.call("POST", voice, { call: "c" })).body.people.map((x) => x.username), ["max2"])
+
+  // The timer is over but two paused and still talk. Then somebody opens a new room.
+  const admin = await w.admin()
+  await w.call(admin, "PATCH", `/api/collections/rooms/records/${id}`, { startsAt: Date.now() - 60 * 60e3 })
+  assert.equal((await max.call("GET", at)).body.room, null)
+  assert.equal((await max.call("POST", voice, { call: "b" })).status, 200)
+  await max.call("DELETE", voice)
+  assert.deepEqual((await lea.call("POST", voice, { call: "a2" })).body.people, [])
+  assert.notEqual((await noa.call("POST", at, { mode: "timer", work: 5 })).body.id, id)
+  assert.equal((await lea.call("POST", voice, { call: "a2" })).status, 404)
+})
+
+test("voice has room for six", async () => {
+  const all = await Promise.all(Array.from({ length: 7 }, (_, i) => w.person(`voice${i}`)))
+  const g = (await all[0].call("POST", "/groups", { name: "seven" })).body, at = `/groups/${g.id}/room`
+  const code = (await all[0].call("GET", "/feed")).body.groups[0].code
+  for (const who of all.slice(1)) await who.call("POST", "/groups/join", { code })
+  await all[0].call("POST", at, { mode: "stopwatch" })
+  const got = []
+  for (const who of all) { await who.call("POST", at); got.push((await who.call("POST", at + "/voice", { call: "x" })).status) }
+  assert.deepEqual(got, [200, 200, 200, 200, 200, 200, 400])
+  assert.equal((await all[0].call("POST", at + "/voice", { call: "x" })).status, 200) // who is in stays in
 })
 
 test("a tag with a blocked word is not shown to others", async () => {

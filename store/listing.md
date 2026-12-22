@@ -23,15 +23,20 @@ Free and open source. No ads, no tracking, and no account needed unless you want
 
 ## Privacy answers
 
-Data linked to the person, used for app functionality only, never for tracking: email address, user ID, photos or videos (only sessions they share, or all if they turn on backup), other user content (tags and session times). Nothing else is collected.
+Data linked to the person, used for app functionality only, never for tracking: email address, user ID, photos or videos (only sessions they share, or all if they turn on backup), other user content (tags and session times). Nothing else is collected. Voice chat goes between phones and is not stored, so it is not collected.
+
+## Encryption questions
+
+App Store Connect asks because WebRTC brings its own standard encryption for voice chat. Answer that the app uses standard encryption algorithms besides those in Apple's system. By [Apple's table](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption) that needs a French encryption declaration if the app is offered in France, so either get one or leave France out. Read the current wording yourself: it is your answer, not proveit's.
 
 ## Age rating answers
 
-User-generated content: yes. Messaging or chat: no, only a fixed nudge. Everything else: none. Answer the questions in App Store Connect yourself, because Apple changes them.
+User-generated content: yes. Messaging or chat: yes, voice chat in groups (friends and people with an invite code, no strangers). Everything else: none. Answer the questions in App Store Connect yourself, because Apple changes them.
 
 ## Notes for review
 
 - Reviewers need to sign in without your email. Make two demo accounts that are friends and have shared sessions, and give the reviewer a way to get the codes.
 - Filter, report, block and contact (guideline 1.2): `server/README.md` and the rules page.
 - Deleting the account: friends > me > delete account.
+- Background audio is for voice chat: friends > a group > study together > open > voice. It needs two phones to hear anything.
 - The camera runs only while the recording screen is open.

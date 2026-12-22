@@ -44,9 +44,9 @@ Go on with step 3 above, with `sudo` before `docker`. Google blocks outgoing por
 
 **Reports** arrive by email and in the dashboard under `reports`. Pick an `action` there and save: `remove video` deletes the share, `suspend person` signs them out for good. Answer within 24 hours: the App Store requires it.
 
-**Voice chat** goes straight between phones. Some networks, often at schools, do not allow that, and then it needs the relay (coturn). It only runs with `COMPOSE_PROFILES=voice`, `TURN_IP` and `TURN_SECRET` in `.env`, and these ports open: 3478 TCP and UDP, and 49160 to 49359 UDP. On Google Cloud:
+**Voice chat** goes straight between phones. Without the relay (coturn) that only works on the same network, and with it anywhere. It only runs with `COMPOSE_PROFILES=voice`, `TURN_IP` and `TURN_SECRET` in `.env`, and these ports open: 3478 TCP and UDP, and 49160 to 49659 UDP. On Google Cloud:
 
-    gcloud compute firewall-rules create proveit-voice --allow=tcp:3478,udp:3478,udp:49160-49359 --target-tags=proveit
+    gcloud compute firewall-rules create proveit-voice --allow=tcp:3478,udp:3478,udp:49160-49659 --target-tags=proveit
 
 It passes sound on without storing it, refuses addresses inside the host's network, and is too slow to be useful as a free proxy.
 
@@ -127,6 +127,7 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 | `POST /groups/<id>/room` `{mode, work, rest}` | study together: opens a room (`stopwatch`, `timer` or `pomodoro`, minutes), or sits down in the one there is. `PATCH` with the same fields changes it until it starts. |
 | `GET /groups/<id>/room` | `{room}` or `{room: null}`. Ask every 2 seconds while waiting: after 20 seconds of silence your seat is empty. `startsIn` is in milliseconds. In a timer that has begun, `left` is the seconds left. In a pomodoro that has begun, `startsIn` is the next block of work, and in a stopwatch it is 0. |
 | `POST /groups/<id>/room/start` | anybody in the room, once. Everybody starts 5 seconds later. `DELETE /groups/<id>/room` leaves: call it when the session ends too, because a room is over when everybody left. |
+| `POST /groups/<id>/room/voice` `{call, muted, notes, relay}` | voice chat, see below. `DELETE` turns it off. |
 | `POST /shares` | `{session, friends, groups, tag, length, startedAt, day, videoBytes, stillBytes}`. Gives links to `PUT` the two files to, with the given headers. Then `POST /shares/<id>/ready`. Sent again, it changes who sees it. With `backup: true` it is kept as a backup too. Without `friends` and `groups` it is only that, and who sees it stays as it was. 507 means that the space is full. |
 | `GET /backups` | `{saved: [{id, session}], refused: [session]}`. Refused ones were taken down after a report. Fetch a backup with `GET /shares/<id>/links`. |
 | `DELETE /backups` | deletes up to 50 and gives `{left}`: repeat until 0. What is also shared stays shared. |
@@ -140,6 +141,18 @@ All under `/api/proveit`, all for signed-in people. Friends and groups exist on 
 A video is a session's own: H.264, 540 pixels wide, at 30 frames per second, one frame for every 5 seconds.
 
 **Who sees a shared session:** its owner (a backup: nobody else); a friend it was shared with, while they are friends; a member of a group it was shared with, while both are members. Never somebody who blocked the owner or was blocked by them. This is asked anew for every link, so ending any of it stops new links at once, and links already given out stop within minutes.
+
+### Voice chat
+
+Sound goes from phone to phone with WebRTC, encrypted between them, also through the relay. Everybody connects to everybody, six at most. The server only passes notes, and there is no socket: whoever has voice on asks `POST /groups/<id>/room/voice` every 3 seconds, or every second while connecting. After 20 seconds of silence they are out.
+
+- `call` is a random word, new each time somebody turns voice on. `muted` is shown to the others.
+- `notes` maps a user id to the note for them, all of them each time. Left out, the old ones stay.
+- The answer has `people: [{id, username, call, muted, note}]`, where `note` is theirs for you, or null.
+- With `relay: true` it also has `relay: {urls, username, password}` for 12 hours, or null if this server has none.
+- 404 means that you left the room or that it is over: hang up.
+
+A note is text with JSON: `{"id", "call", "offer", "sdp", "candidates": [{"sdp", "mid", "line"}]}`. For each pair, the one whose user id sorts first makes the offer, with a random `id` and in `call` the other's `call`. The other answers with the same `id`. Candidates are added to the note as they are found, and are never taken out. A connection that has been down for 20 seconds is thrown away and offered again with a new `id`. `ios/ProveitCore/Sources/ProveitCore/Switchboard.swift` does this.
 
 ## Test
 

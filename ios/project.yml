@@ -3,6 +3,11 @@ name: proveit
 packages:
   ProveitCore:
     path: ProveitCore
+  # Voice chat. Google publishes no build of WebRTC; this one is made from its
+  # source without changes. The commit pins the checksum of the file.
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    revision: bd2581ba9b7303ce058fc29bf8b387736991a930 # 159.0.0
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -34,6 +39,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ProveitCore
+      - package: WebRTC
       - target: LiveActivity
     settings:
       base:
@@ -46,7 +52,10 @@ targets:
         CFBundleDisplayName: proveit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        ITSAppUsesNonExemptEncryption: false # only https and what iOS brings
+        # ITSAppUsesNonExemptEncryption is left out: WebRTC brings its own encryption,
+        # so App Store Connect has to ask. See store/listing.md.
+        UIBackgroundModes: [audio] # a voice chat goes on when the phone is locked
+        NSMicrophoneUsageDescription: For voice chat, only while you turn it on. Nothing is recorded.
         UILaunchScreen:
           UIColorName: paper
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

@@ -371,6 +371,8 @@ routerAdd("POST", "/api/proveit/groups/{id}/room", (e) => {
   e.app.runInTransaction((tx) => {
     let r = p.room(tx, group, now)
     if (!r) {
+      const old = p.one(tx, "rooms", "group = {:group}", { group }) // over, but somebody was still talking
+      if (old) tx.delete(old)
       r = new Record(tx.findCollectionByNameOrId("rooms"))
       r.set("group", group)
       p.setMode(r, b)
@@ -386,10 +388,15 @@ routerAdd("POST", "/api/proveit/groups/{id}/room", (e) => {
 routerAdd("GET", "/api/proveit/groups/{id}/room", (e) => {
   const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e), group = e.request.pathValue("id"), now = Date.now()
   if (!p.isMember(e.app, group, me.id)) throw new NotFoundError("not found")
-  const r = p.room(e.app, group, now)
-  if (!r) return e.json(200, { room: null })
-  if (p.one(e.app, "seats", "room = {:r} && user = {:u}", { r: r.id, u: me.id })) p.sit(e.app, r, me.id, now)
-  return e.json(200, { room: p.describeRoom(e.app, r, me.id, now) })
+  let answer = null
+  // In a transaction, so that saving the seat cannot undo a voice note that comes in meanwhile.
+  e.app.runInTransaction((tx) => {
+    const r = p.room(tx, group, now)
+    if (!r) return
+    if (p.one(tx, "seats", "room = {:r} && user = {:u}", { r: r.id, u: me.id })) p.sit(tx, r, me.id, now)
+    answer = p.describeRoom(tx, r, me.id, now)
+  })
+  return e.json(200, { room: answer })
 })
 
 /** Anybody in the room can change what it will be, until it starts. */
@@ -426,6 +433,26 @@ routerAdd("POST", "/api/proveit/groups/{id}/room/start", (e) => {
 routerAdd("DELETE", "/api/proveit/groups/{id}/room", (e) => {
   const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
   for (const s of p.many(e.app, "seats", "user = {:u} && room.group = {:g}", { u: me.id, g: e.request.pathValue("id") })) e.app.delete(s)
+  return e.noContent(204)
+})
+
+/** Voice chat, asked every few seconds by whoever has it on. The first time with
+    `relay: true`, for the way around networks that do not let phones connect. */
+routerAdd("POST", "/api/proveit/groups/{id}/room/voice", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.named(e), b = p.body(e), group = e.request.pathValue("id"), now = Date.now()
+  let answer
+  e.app.runInTransaction((tx) => { answer = p.voice(tx, me.id, group, b, now) })
+  if (b.relay === true) answer.relay = require(`${__hooks}/lib/relay.js`).relay(me.id, $os.getenv("TURN_SECRET"), $os.getenv("DOMAIN"), now)
+  return e.json(200, answer)
+})
+
+routerAdd("DELETE", "/api/proveit/groups/{id}/room/voice", (e) => {
+  const p = require(`${__hooks}/lib/proveit.js`), me = p.me(e)
+  for (const s of p.many(e.app, "seats", "user = {:u} && room.group = {:g}", { u: me.id, g: e.request.pathValue("id") })) {
+    s.set("call", "")
+    s.set("notes", {})
+    e.app.save(s) // the notes are thrown away anyway, so no transaction
+  }
   return e.noContent(204)
 })
 

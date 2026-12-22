@@ -116,7 +116,7 @@ public struct Server: Sendable {
 
 /// A JSON value, for bodies made of a few mixed fields.
 public enum JSON: Encodable, Sendable {
-    case string(String), number(Double), bool(Bool), strings([String])
+    case string(String), number(Double), bool(Bool), strings([String]), map([String: String])
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
@@ -125,6 +125,7 @@ public enum JSON: Encodable, Sendable {
         case .number(let v): v == v.rounded() ? try c.encode(Int64(v)) : try c.encode(v)
         case .bool(let v): try c.encode(v)
         case .strings(let v): try c.encode(v)
+        case .map(let v): try c.encode(v)
         }
     }
 }

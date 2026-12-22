@@ -13,7 +13,8 @@ final class Together {
 
     private let account: Account
     @ObservationIgnored weak var model: AppModel?
-    @ObservationIgnored private var group: String?
+    /// Set until the session ends, also while everybody works.
+    private(set) var group: String?
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var starting: Task<Void, Never>?
 
@@ -56,6 +57,7 @@ final class Together {
     /// Also when the session ends: a room is over when everybody left.
     func leave() {
         stop()
+        model?.voice.hangUp(tell: false)
         guard let group else { return }
         self.group = nil
         if model?.stage == .countdown { model?.countDown(false) }
@@ -124,7 +126,7 @@ final class Together {
     }
 
     #if DEBUG
-    func pretend(_ room: Room) { self.room = room }
+    func pretend(_ room: Room) { self.room = room; group = "g" }
     #endif
 }
 
@@ -198,9 +200,14 @@ struct RoomView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6 * u) {
                         ForEach(room?.people ?? []) { person in
-                            BigLines([person.username], size: 80, unit: u, width: f.size.width - 52 * u)
+                            let says = voice(of: person, room)
+                            HStack(alignment: .firstTextBaseline, spacing: 12 * u) {
+                                BigLines([person.username], size: 80, unit: u, width: f.size.width - (says == nil ? 52 : 140) * u).fixedSize()
+                                if let says { Text(says).font(.words(22 * u)).dynamicTypeSize(...DynamicTypeSize.xxLarge).fixedSize() }
+                            }
+                            .accessibilityElement(children: .combine)
                         }
-                        if let problem { Text(problem).font(.words(22 * u)) }
+                        if let problem = problem ?? model.voice.problem { Text(problem).font(.words(22 * u)) }
                     }
                     .padding(.horizontal, 26 * u)
                     .padding(.top, 100 * u)
@@ -209,7 +216,11 @@ struct RoomView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .padding(.top, f.top)
-                .padding(.bottom, 254 * u)
+                .padding(.bottom, 320 * u)
+
+                VoiceWords(group: group, unit: u)
+                    .padding(.leading, 26 * u)
+                    .frame(width: f.size.width, height: f.size.height - 278 * u, alignment: .bottomLeading)
 
                 HStack(alignment: .firstTextBaseline) {
                     // Tapping it changes it, like the numbers on the start screen.
@@ -236,6 +247,13 @@ struct RoomView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.paper)
         .modifier(StaysAwake())
+    }
+
+    /// My own is known right away, the others' from the server.
+    private func voice(of person: Person, _ room: Room?) -> String? {
+        let voice = model.voice
+        if person.id == model.account.me?.id { return voice.isOn ? (voice.isMuted ? "muted" : "voice") : nil }
+        return room?.voice?[person.id].map { $0 == "muted" ? "muted" : "voice" }
     }
 }
 
