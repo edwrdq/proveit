@@ -3,8 +3,7 @@ import ImageIO
 import ProveitCore
 import SwiftUI
 
-/// Turns a session's frames into its video, its still and its sheet of small
-/// pictures, and deletes the frames once the video is known to be good.
+/// Turns a session's frames into its video and its still, and deletes the frames once the video is known to be good.
 @MainActor
 @Observable
 final class Maker {
@@ -38,10 +37,6 @@ final class Maker {
 }
 
 enum Film {
-    /// How many small pictures are kept for drawing strips after the frames are gone.
-    static let sheetCount = 24
-    static let sheetCell = CGSize(width: 180, height: 240)
-
     static func make(_ session: String, _ files: Files) async -> Maker.State {
         let frames = files.frameList(session).filter { CGImageSourceCreateWithURL($0 as CFURL, nil).map { CGImageSourceGetCount($0) > 0 } ?? false }
         let video = files.video(session)
@@ -51,7 +46,6 @@ enum Film {
         }
         do {
             try jpeg(slices(frames, count: 11, size: CGSize(width: 1080, height: 1440)), to: files.still(session))
-            try jpeg(sheet(frames), to: files.sheet(session))
             let draft = files.folder(session).appending(path: "draft.mp4")
             try? FileManager.default.removeItem(at: draft)
             try await write(frames, to: draft)
@@ -153,20 +147,6 @@ enum Film {
                 context.clip(to: CGRect(x: size.width * CGFloat(i) / CGFloat(n), y: 0,
                                         width: size.width / CGFloat(n) + 1, height: size.height))
                 context.draw(image, in: filling(size, with: image))
-                context.restoreGState()
-            }
-        }
-    }
-
-    static func sheet(_ frames: [URL]) -> CGImage? {
-        let cell = sheetCell
-        return draw(CGSize(width: cell.width * CGFloat(sheetCount), height: cell.height)) { context in
-            for i in 0..<sheetCount {
-                guard let image = thumbnail(frames[i * frames.count / sheetCount], longest: 480) else { continue }
-                context.saveGState()
-                context.translateBy(x: CGFloat(i) * cell.width, y: 0)
-                context.clip(to: CGRect(origin: .zero, size: cell))
-                context.draw(image, in: filling(cell, with: image))
                 context.restoreGState()
             }
         }

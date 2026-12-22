@@ -109,11 +109,9 @@ struct Demo {
     /// making them takes long in CI's slow simulators.
     private func fake(_ s: Session, _ files: Files, like first: Session?) {
         if let first {
-            try! FileManager.default.copyItem(at: files.sheet(first.id), to: files.sheet(s.id))
             try! FileManager.default.copyItem(at: files.still(first.id), to: files.still(s.id))
         } else {
             let clip = images.appending(path: "clip.png")
-            try! Film.jpeg(Film.sheet([clip]), to: files.sheet(s.id))
             try! Film.jpeg(Film.thumbnail(clip, longest: 1440), to: files.still(s.id))
         }
         try? FileManager.default.removeItem(at: files.frames(s.id))

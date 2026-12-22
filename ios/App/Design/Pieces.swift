@@ -35,6 +35,20 @@ extension View {
     }
 }
 
+/// Words in a row at their full size. With very large text they do not fit, and
+/// go on to a second line instead of shrinking.
+struct WordRow<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) { content }
+            Flow(across: spacing, down: 0) { content }
+        }
+    }
+}
+
 /// Puts views next to each other and starts a new row when one does not fit,
 /// like words in a paragraph.
 struct Flow: Layout {

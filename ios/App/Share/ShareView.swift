@@ -20,7 +20,7 @@ struct ShareView: View {
             VStack(alignment: .leading, spacing: 14 * u) {
                 HStack {
                     if model.account.isSignedIn, model.maker.state(session.id) == .ready {
-                        LinkWord(audience, size: 22 * u) { choosing = true }
+                        LinkWord(audience, size: 22 * u) { choosing = true }.minimumScaleFactor(0.6)
                     }
                     Spacer()
                     LinkWord("back", size: 22 * u) { model.sharing = nil }
@@ -29,12 +29,12 @@ struct ShareView: View {
                 Color.clear.overlay {
                     if let card { Image(decorative: card, scale: 1).resizable().scaledToFit() }
                 }
-                HStack(spacing: 28 * u) {
+                WordRow(spacing: 28 * u) {
                     pick("tall", 0, shape == .tall, u) { shape = .tall }
                     pick("square", 1, shape == .square, u) { shape = .square }
                 }
                 .padding(.leading, 14 * u)
-                HStack(spacing: 28 * u) {
+                WordRow(spacing: 28 * u) {
                     pick("picture", 2, !moving, u) { moving = false }
                     if model.maker.state(session.id) == .ready { pick("video", 3, moving, u) { moving = true } }
                     Spacer(minLength: 0)
@@ -43,12 +43,11 @@ struct ShareView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(working)
-                    .layoutPriority(1)
+                    .fixedSize()
                 }
                 .padding(.leading, 14 * u)
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
             .padding(.horizontal, 26 * u)
             .padding(.top, f.top)
             .padding(.bottom, 32 * u)
@@ -79,7 +78,7 @@ struct ShareView: View {
                 .background { PenCircle(size: .small, shape: circle, shown: on, scale: u) }
         }
         .buttonStyle(.plain)
-        .layoutPriority(1)
+        .fixedSize()
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

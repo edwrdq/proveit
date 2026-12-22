@@ -30,7 +30,22 @@ struct FilmTests {
         let format = try #require(try await track.load(.formatDescriptions).first)
         #expect(CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264)
         #expect(!files.exists(files.frames("a")))
-        #expect(files.exists(files.still("a")) && files.exists(files.sheet("a")))
+        #expect(files.exists(files.still("a")))
+    }
+
+    @Test func aStripIsFilledFromEdgeToEdge() async throws {
+        try film(60, "s")
+        #expect(await Film.make("s", files) == .ready)
+        // Two sessions with footage and one without, at a width that divides badly.
+        let strip = try #require(Strip.draw([(files.still("s"), 3000), (files.still("s"), 1700), (files.still("none"), 900)], CGSize(width: 797, height: 210)))
+        func isInk(_ x: Int, _ y: Int) -> Bool {
+            var p = [UInt8](repeating: 0, count: 4)
+            CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(strip.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return p[1] < 60 // the footage is half green
+        }
+        #expect((0..<668).allSatisfy { !isInk($0, 0) && !isInk($0, 209) })
+        #expect((672..<797).allSatisfy { isInk($0, 100) })
     }
 
     @Test func aBrokenFrameIsSkipped() async throws {

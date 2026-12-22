@@ -14,21 +14,19 @@ struct HistoryView: View {
                 BigLines([Words.length(history.total)], size: 150, unit: u, width: f.size.width - 40 * u)
                     .padding(.leading, 24 * u)
                     .padding(.top, f.top)
-                HStack(spacing: 38 * u) {
+                WordRow(spacing: 38 * u) {
                     ForEach(Array(Period.allCases.enumerated()), id: \.element) { i, p in
                         Button { period = p; offset = 0 } label: {
                             Text(p.rawValue).font(.words(22 * u)).frame(minHeight: 44 * u).contentShape(Rectangle())
                                 .background { PenCircle(size: .small, shape: i, shown: period == p, scale: u) }
                         }
                         .buttonStyle(.plain)
-                        .layoutPriority(1) // before the empty space gets its share
+                        .fixedSize()
                         .accessibilityAddTraits(period == p ? .isSelected : [])
                     }
                     Spacer(minLength: 0)
-                    LinkWord("back", size: 22 * u) { model.path.removeLast() }.layoutPriority(1)
+                    LinkWord("back", size: 22 * u) { model.path.removeLast() }.fixedSize()
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 .padding(.leading, 40 * u)
                 .padding(.trailing, 26 * u)
                 .padding(.top, 34 * u)
