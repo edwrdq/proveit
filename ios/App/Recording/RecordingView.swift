@@ -27,9 +27,9 @@ struct RecordingView: View {
                         Text(model.voice.problem ?? model.voice.hears.map(\.username).joined(separator: "  "))
                             .font(.words(24 * u)).lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         Spacer(minLength: 24 * u)
-                        VoiceWords(group: group, unit: u, color: Palette.paper, fromTheRight: true)
+                        VoiceWords(group: group, unit: u, color: Palette.chalk, fromTheRight: true)
                     }
-                    .foregroundStyle(Palette.paper)
+                    .foregroundStyle(Palette.chalk)
                     .padding(.horizontal, 26 * u)
                     .frame(width: f.size.width, height: f.size.height - 96 * u, alignment: .bottom)
                 }
@@ -46,7 +46,7 @@ struct RecordingView: View {
                     .buttonStyle(.plain)
                     .font(.big(52 * u))
                     .lineLimit(1)
-                    .foregroundStyle(Palette.paper)
+                    .foregroundStyle(Palette.chalk)
                     .padding(.horizontal, 26 * u)
                     .frame(width: f.size.width, height: f.size.height - 34 * u, alignment: .bottom)
                 }
@@ -121,10 +121,10 @@ struct ClockFace: View {
             .offsetBy(dx: 18 * unit, dy: baseline * unit)
         return ZStack {
             if outlined {
-                path.stroke(Palette.paper, lineWidth: 3 * unit)
+                path.stroke(Palette.chalk, lineWidth: 3 * unit)
                 path.fill(.black)
             } else {
-                path.fill(Palette.paper)
+                path.fill(Palette.chalk)
             }
         }
     }
@@ -145,7 +145,7 @@ struct EndWord: View {
         Text(hint ? "hold" : "end")
             .background {
                 Outline().trim(from: 0, to: drawn)
-                    .stroke(Palette.paper, style: StrokeStyle(lineWidth: 3 * unit, lineCap: .round))
+                    .stroke(Palette.chalk, style: StrokeStyle(lineWidth: 3 * unit, lineCap: .round))
                     .padding(.horizontal, -14 * unit).padding(.vertical, -2 * unit)
             }
             .contentShape(Rectangle().inset(by: -12))

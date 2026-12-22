@@ -31,7 +31,6 @@ struct RemindView: View {
                 // The normal iOS wheel, which knows about 12 and 24 hours.
                 DatePicker("time", selection: time, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
-                    .environment(\.colorScheme, .light)
                     .frame(maxWidth: .infinity)
                 if refused {
                     ActionWord("allow notifications", u) { openURL(URL(string: UIApplication.openNotificationSettingsURLString)!) }

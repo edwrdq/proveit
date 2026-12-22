@@ -5,8 +5,13 @@ import SwiftUI
 /// An enum with no cases cannot be instantiated. Swift code uses one as a
 /// namespace, where Go would use a package.
 enum Palette {
-    static let paper = Color(hex: 0xF3EDE0)
-    static let ink = Color(hex: 0x17130F)
+    /// The two colours themselves. Use them where dark mode changes nothing: on
+    /// black, on footage, and in pictures that leave the phone.
+    static let chalk = Color(hex: 0xF3EDE0)
+    static let night = Color(hex: 0x17130F)
+    /// In dark mode, paper and ink change places. iOS asks again when it is switched.
+    static let paper = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? night : chalk) })
+    static let ink = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? chalk : night) })
     static let red = Color(hex: 0xD6361F)
 }
 

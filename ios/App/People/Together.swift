@@ -285,7 +285,7 @@ struct CountdownView: View {
             }
             .ignoresSafeArea()
         }
-        .foregroundStyle(Palette.paper)
+        .foregroundStyle(Palette.chalk)
         .background(.black)
         .statusBarHidden()
         .modifier(StaysAwake())

@@ -153,11 +153,13 @@ struct ShareRows: View {
 
 struct RemoteStill: View {
     let share: String
+    /// Shown until the still is there.
+    var empty = Palette.ink
     @Environment(AppModel.self) private var model
     @State private var image: UIImage?
 
     var body: some View {
-        Palette.ink
+        empty
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .accessibilityHidden(true)
             .task(id: share) { image = await model.account.still(share) }

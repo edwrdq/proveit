@@ -129,7 +129,7 @@ struct SharedView: View {
             let f = Frame390(proxy), u = f.unit, account = model.account
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
-                    RemoteStill(share: id)
+                    RemoteStill(share: id, empty: Palette.night)
                     if let playing {
                         Player(url: playing) { self.playing = nil }.onTapGesture { self.playing = nil }
                     } else {

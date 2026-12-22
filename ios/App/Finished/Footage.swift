@@ -13,7 +13,7 @@ struct Footage: View {
     var body: some View {
         let state = model.maker.state(session.id)
         ZStack(alignment: .bottomLeading) {
-            Palette.ink
+            Palette.night
             if playing {
                 Player(url: model.files.video(session.id)) { playing = false }
                     .onTapGesture { playing = false }

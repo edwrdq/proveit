@@ -17,7 +17,7 @@ struct LookView: View {
                 if refused {
                     // The one thing to do about it is in Settings.
                     Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
-                        Text("allow the\ncamera").font(.big(80 * u)).lineSpacing(-18 * u).foregroundStyle(Palette.paper)
+                        Text("allow the\ncamera").font(.big(80 * u)).lineSpacing(-18 * u).foregroundStyle(Palette.chalk)
                     }
                     .buttonStyle(.plain)
                     .padding(.leading, 26 * u)

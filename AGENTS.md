@@ -55,7 +55,7 @@ While away, a Live Activity shows the running time on the lock screen and in the
 
 `design/screens/` has the approved screens as PNG and HTML. Copy the HTML's values, not the HTML. Drawings, tags and times in them are placeholders. The desktop ones are for another app.
 
-- Colours: paper `#F3EDE0`, ink `#17130F`, red `#D6361F`, black behind a running session. Nothing else except the user's footage.
+- Colours: paper `#F3EDE0`, ink `#17130F`, red `#D6361F`, black behind a running session. Nothing else except the user's footage. Dark mode follows the system: paper and ink change places, red stays. Share cards are always on paper.
 - Type: Sofia Sans Extra Condensed 800 for big words and numbers, Sofia Sans 500 and 700 for the rest. Bundle the fonts and their licence.
 - Full-strength text only. No grey, faded or see-through text. Rank by size and position.
 - No cards, panels, shadows, gradients, pills or badges. Things sit directly on the page.

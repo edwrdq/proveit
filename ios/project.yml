@@ -59,7 +59,6 @@ targets:
         UILaunchScreen:
           UIColorName: paper
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIUserInterfaceStyle: Light
         UIAppFonts: &fonts
           - SofiaSansExtraCondensed-ExtraBold.ttf
           - SofiaSans-Medium.ttf

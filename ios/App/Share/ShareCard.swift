@@ -30,8 +30,8 @@ struct ShareCard {
             // read like the ones on screen.
             c.translateBy(x: 0, y: size.height)
             c.scaleBy(x: 1, y: -1)
-            c.fill(Palette.paper, CGRect(origin: .zero, size: size))
-            c.fill(Palette.ink, hole)
+            c.fill(Palette.chalk, CGRect(origin: .zero, size: size))
+            c.fill(Palette.night, hole)
             if let footage {
                 c.saveGState()
                 c.clip(to: hole)
@@ -59,8 +59,8 @@ struct ShareCard {
         var (a, b, gap) = set(s)
         let width = a.width + gap + b.width
         if width > room { s *= room / width; (a, b, gap) = set(s) }
-        c.fill(Palette.ink, a.path.offsetBy(dx: left, dy: shape.baseline))
-        c.fill(Palette.ink, b.path.offsetBy(dx: left + a.width + gap, dy: shape.baseline))
+        c.fill(Palette.night, a.path.offsetBy(dx: left, dy: shape.baseline))
+        c.fill(Palette.night, b.path.offsetBy(dx: left + a.width + gap, dy: shape.baseline))
         let r = 0.115 * s, middle = CGPoint(x: left + a.width + gap / 2 - 0.01 * s, y: shape.baseline - 0.3275 * s)
         c.fill(Palette.red, Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r)))
     }
@@ -72,7 +72,7 @@ struct ShareCard {
         c.saveGState()
         c.translateBy(x: signLeft - sign.viewBox.minX * scale, y: signTop - sign.viewBox.minY * scale)
         c.scaleBy(x: scale, y: scale)
-        c.setStrokeColor(UIColor(Palette.ink).cgColor)
+        c.setStrokeColor(UIColor(Palette.night).cgColor)
         c.setLineWidth(sign.strokeWidth)
         c.setLineCap(.round)
         c.setLineJoin(.round)
@@ -86,7 +86,7 @@ struct ShareCard {
         while text.count > 4, Glyphs(text, size: size, tracking: -0.02).width > room {
             text = text.dropLast(text.hasSuffix("…") ? 2 : 1) + "…"
         }
-        c.fill(Palette.ink, Glyphs(text, size: size, tracking: -0.02).path.offsetBy(dx: 60, dy: shape.wordsBaseline))
+        c.fill(Palette.night, Glyphs(text, size: size, tracking: -0.02).path.offsetBy(dx: 60, dy: shape.wordsBaseline))
     }
 
     // MARK: files to share

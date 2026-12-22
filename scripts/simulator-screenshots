@@ -26,3 +26,7 @@ for screen in start look remind recording dimmed paused finished leftover histor
 xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
 for screen in start remind recording finished history share friends me joining together room voice talking; do shoot $screen large-text-$screen; done
 xcrun simctl ui "$device" content_size large
+# In the dark. The recording and share pictures have to look the same as in the light.
+xcrun simctl ui "$device" appearance dark
+for screen in start look remind recording finished leftover history month day share signin friends group room shared me audience news; do shoot $screen dark-$screen; done
+xcrun simctl ui "$device" appearance light

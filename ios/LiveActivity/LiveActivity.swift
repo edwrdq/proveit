@@ -27,9 +27,9 @@ struct SessionWidget: Widget {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
-            .foregroundStyle(Palette.paper)
+            .foregroundStyle(Palette.chalk)
             .activityBackgroundTint(.black)
-            .activitySystemActionForegroundColor(Palette.paper)
+            .activitySystemActionForegroundColor(Palette.chalk)
         } dynamicIsland: { context in
             DynamicIsland {
                 // Shown when the island is held down.
@@ -94,6 +94,6 @@ private struct Clock: View {
         }
         .monospacedDigit()
         .lineLimit(1)
-        .foregroundStyle(Palette.paper)
+        .foregroundStyle(Palette.chalk)
     }
 }
