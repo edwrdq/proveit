@@ -9,14 +9,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -60,9 +70,14 @@ private val evenLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHe
 @Composable
 fun Big(text: String, size: Number, line: Number, modifier: Modifier = Modifier, color: Color = Palette.ink, spacing: Double = -0.01) {
     // The letters are 1.2 times their size high. In a line lower than that, Compose
-    // lets them hang out below, where a browser, and so the design, centres them.
-    val up = maxOf(0f, 1.2f * size.toFloat() - line.toFloat()) / 2
-    BasicText(text, modifier.offset(0.u, -up.u), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = extraCondensed,
+    // makes the line higher. A browser, and so the design, keeps the line and lets
+    // the letters hang out evenly above and below.
+    val high = line.u
+    BasicText(text, modifier.layout { measurable, limits ->
+        val letters = measurable.measure(limits.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val h = high.roundToPx()
+        layout(letters.width, h) { letters.place(0, (h - letters.height) / 2) }
+    }, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = TextStyle(color, size.u.text(), FontWeight.ExtraBold, fontFamily = extraCondensed,
         letterSpacing = spacing.em, lineHeight = line.u.text(), lineHeightStyle = evenLines))
 }
 
@@ -88,7 +103,7 @@ private fun resource(name: String) = object {}.javaClass.getResourceAsStream("/$
 private fun svg(d: String) = PathParser().parsePathString(d).toPath()
 
 /** Draws the first [part] of a path, as a pen would. */
-private fun DrawScope.pen(path: Path, part: Float, color: Color, width: Float) {
+internal fun DrawScope.pen(path: Path, part: Float, color: Color, width: Float) {
     if (part <= 0f) return
     val measure = PathMeasure().apply { setPath(path, false) }
     val drawn = if (part >= 1f) path else Path().also { measure.getSegment(0f, measure.length * part, it) }
@@ -128,6 +143,7 @@ fun Modifier.penCircle(shown: Boolean, size: PenSize, shape: Int, color: Color =
 private fun strokes(file: String) = Regex(" d=\"([^\"]+)\"").findAll(resource(file)).map { svg(it.groupValues[1]) }.toList()
 private val wordmark: List<Path> by lazy { strokes("wordmark-full.svg") }
 private val shortWordmark: List<Path> by lazy { strokes("wordmark.svg") }
+internal val questionMarks: List<Path> by lazy { strokes("question-marks.svg") }
 private var written = false // once per launch
 
 /** The handwritten wordmark. It writes itself stroke by stroke, and the red dot comes last. */
@@ -166,4 +182,31 @@ fun RecordingDot(blinks: Boolean, modifier: Modifier = Modifier) {
         while (blinks && !still) { delay(880); on = false; delay(720); on = true }
     }
     Canvas(modifier) { if (on) drawCircle(Palette.red) }
+}
+
+/** The place of a word in which one types. Enter or a click elsewhere saves, Escape does not. */
+@Composable
+fun Field(label: String, start: String, size: Number, modifier: Modifier = Modifier, digits: Boolean = false, done: (String?) -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
+    var had by remember { mutableStateOf(false) }
+    var over by remember { mutableStateOf(false) } // so that it is saved once
+    val focus = remember { FocusRequester() }
+    fun leave(value: String?) { if (!over) { over = true; done(value) } }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val thick = 2.u; val least = if (digits) 20.u else 90.u
+    CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(Palette.ink, Palette.ink.copy(alpha = .15f))) { BasicTextField(text, { new -> text = if (digits) new.copy(text = new.text.filter(Char::isDigit).take(3)) else new },
+        modifier.width(IntrinsicSize.Min).widthIn(min = least).drawBehind { drawLine(Palette.ink, Offset(0f, this.size.height * .88f), Offset(this.size.width, this.size.height * .88f), thick.toPx()) }
+            .semantics { contentDescription = label }
+            .focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) had = true else if (had) leave(text.text) }
+            .onPreviewKeyEvent {
+                when {
+                    it.type != KeyEventType.KeyDown -> false
+                    it.key == Key.Enter || it.key == Key.NumPadEnter -> { leave(text.text); true }
+                    it.key == Key.Escape -> { leave(null); true }
+                    else -> false
+                }
+            },
+        singleLine = true, cursorBrush = SolidColor(Palette.ink),
+        textStyle = TextStyle(Palette.ink, size.u.text(), FontWeight.Bold, fontFamily = sofia, lineHeight = 44.u.text(), lineHeightStyle = evenLines)) }
 }

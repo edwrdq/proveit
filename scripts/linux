@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Builds the Linux app and puts it in your app menu, for you only: no sudo.
+# Run it again to update. Sessions are in ~/.local/share/proveit and are not touched.
+# To remove the app: scripts/linux remove
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+app=$HOME/.local/lib/proveit
+entry=$data/applications/proveit.desktop
+icon=$data/icons/hicolor/512x512/apps/proveit.png
+
+if [ "${1:-}" = remove ]; then
+  rm -rf "$app" "$entry" "$icon"
+  echo "removed. your sessions are still in $data/proveit"
+  exit
+fi
+
+for tool in java jpackage ffmpeg ffprobe; do
+  command -v "$tool" >/dev/null || { echo "missing: $tool (see kotlin/README.md)" >&2; exit 1; }
+done
+
+(cd kotlin && ./gradlew -q :desktop:createDistributable --console=plain)
+
+mkdir -p "$(dirname "$app")" "$(dirname "$entry")" "$(dirname "$icon")"
+rm -rf "$app.new"
+cp -r kotlin/desktop/build/compose/binaries/main/app/proveit "$app.new"
+rm -rf "$app"
+mv "$app.new" "$app"
+ffmpeg -v error -y -i ios/App/Assets.xcassets/AppIcon.appiconset/icon.png -vf scale=512:512 "$icon"
+cat > "$entry" <<END
+[Desktop Entry]
+Type=Application
+Name=proveit
+Exec="$app/bin/proveit"
+Icon=proveit
+Categories=Utility;
+StartupWMClass=proveit-desktop-MainKt
+END
+echo "proveit is in your app menu"

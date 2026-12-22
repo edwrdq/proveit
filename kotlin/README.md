@@ -6,4 +6,8 @@
 
     ./gradlew :core:test :desktop:test
 
+`scripts/linux` builds the Linux app and puts it in your app menu. Run it again to update. `scripts/linux remove` takes it out and leaves the sessions.
+
+To try the app without a webcam or your own sessions, set `PROVEIT_CAMERA` to any ffmpeg input, such as `-re -f lavfi -i testsrc=size=1280x720:rate=10`, and `PROVEIT_HOME` to another folder.
+
 Needs Java 17 or later, and ffmpeg. `node ../server/test/kotlin.mjs` runs its sync code against a real server.

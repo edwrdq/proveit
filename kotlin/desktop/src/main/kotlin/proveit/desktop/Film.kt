@@ -59,6 +59,11 @@ class Film(private val ffmpeg: String = "ffmpeg") {
     internal fun count(video: File): Int =
         Regex("frame=\\s*(\\d+)").findAll(start("-xerror", "-i", video.path, "-map", "0:v", "-f", "null", "-progress", "-", "-").finish()).lastOrNull()?.groupValues?.get(1)?.toInt() ?: 0
 
+    /** How long the video is, in whole seconds. */
+    fun seconds(video: File): Int = runCatching {
+        ProcessBuilder("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video.path).start().inputStream.bufferedReader().readText().trim().toDouble()
+    }.getOrDefault(1.0).let { maxOf(1, Math.round(it).toInt()) }
+
     private class Running(val process: Process) {
         private val said = StringBuilder()
         // Read all the time, because a full pipe would stop ffmpeg.

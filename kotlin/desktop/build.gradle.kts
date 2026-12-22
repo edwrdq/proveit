@@ -2,6 +2,7 @@
 plugins {
     kotlin("jvm")
     kotlin("plugin.compose")
+    kotlin("plugin.serialization")
     id("org.jetbrains.compose")
 }
 
@@ -9,7 +10,7 @@ kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 // Fonts, wordmark and pen circles are the same files that the iPhone app uses.
-sourceSets.main { resources { srcDir("../../ios/Fonts"); srcDir("../../design"); exclude("screens/**") } }
+sourceSets.main { resources { srcDir("../../ios/Fonts"); srcDir("../../design"); srcDir("../../ios/App/Assets.xcassets/AppIcon.appiconset"); exclude("screens/**", "Contents.json") } }
 
 dependencies {
     implementation(project(":core"))
@@ -18,7 +19,12 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
-compose.desktop.application { mainClass = "proveit.desktop.MainKt" }
+compose.desktop.application {
+    mainClass = "proveit.desktop.MainKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED") // SQLite and the drawing are native code
+    // One folder with the app and the Java it needs. scripts/linux puts it in the menu.
+    nativeDistributions { packageName = "proveit"; packageVersion = "1.0.0"; modules("jdk.unsupported") }
+}
 
 tasks.test {
     useJUnitPlatform()
