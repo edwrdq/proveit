@@ -1,11 +1,14 @@
+#if os(iOS)
 import UIKit
+#endif
+import Foundation
 
 /// A text log for testing on a real phone: battery, heat and what the camera did.
 /// Compiled only when DIAGNOSTICS is set in project.yml. Remove that for release.
 @MainActor
 enum Diagnostics {
     static func note(_ event: String) {
-        #if DIAGNOSTICS
+        #if DIAGNOSTICS && os(iOS)
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
         let heat = ["normal", "fair", "serious", "critical"][ProcessInfo.processInfo.thermalState.rawValue]

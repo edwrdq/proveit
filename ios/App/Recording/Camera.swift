@@ -39,6 +39,9 @@ final class Camera: NSObject, @unchecked Sendable {
         return await AVCaptureDevice.requestAccess(for: .video)
     }
 
+    /// Ready to film, as far as asking goes.
+    func ready() async -> Bool { await Self.allowed() }
+
     static var isRefused: Bool {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         return status == .denied || status == .restricted

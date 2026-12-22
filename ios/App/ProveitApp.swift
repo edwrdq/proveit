@@ -62,14 +62,6 @@ struct RootView: View {
     }
 }
 
-/// Pages reached from the start screen, with the normal swipe to go back.
-enum Page: Hashable {
-    case look, remind, history, friends, addFriend, newGroup, settings
-    case day(String), person(String), group(String), share(String)
-    case together(String), room(String)
-    case report(user: String?, share: String?)
-}
-
 struct PageView: View {
     let page: Page
     var body: some View {
@@ -100,4 +92,11 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     }
 
     public func gestureRecognizerShouldBegin(_: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+}
+
+/// Only UIKit's old style of app object hears that uploads finished.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
+        Uploader.finishedWaking = completionHandler
+    }
 }

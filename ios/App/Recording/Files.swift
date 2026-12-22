@@ -8,7 +8,12 @@ import Foundation
 struct Files: Sendable {
     let root: URL
 
+    #if os(iOS)
     static let standard = Files(root: URL.applicationSupportDirectory)
+    #else
+    // On a Mac all apps share that folder.
+    static let standard = Files(root: URL.applicationSupportDirectory.appending(path: "io.github.edwrdq.proveit"))
+    #endif
 
     var database: URL { root.appending(path: "proveit.db") }
 

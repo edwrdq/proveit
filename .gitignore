@@ -3,6 +3,8 @@
 # made by xcodegen from ios/project.yml
 /ios/*.xcodeproj
 /ios/App/Info.plist
+/ios/Mac/Info.plist
+/ios/Mac/proveit.entitlements
 /build/
 .DS_Store
 /ios/LiveActivity/Info.plist

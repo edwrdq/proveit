@@ -1,7 +1,7 @@
 name: ios
 on:
   push:
-    paths: ["ios/**", "design/**", "scripts/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "!ios/Mac/**", "design/**", "scripts/**", "!scripts/mac-*", ".github/workflows/ios.yml"]
   pull_request:
   workflow_dispatch:
 permissions:

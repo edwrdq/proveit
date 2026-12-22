@@ -26,7 +26,7 @@ struct SignInView: View {
             Group {
                 if typingServer || model.account.address == nil {
                     VStack(alignment: .leading, spacing: 24 * u) {
-                        Entry(hint: "server address", send: "use", unit: u, keyboard: .URL, start: model.account.address?.absoluteString ?? "") { text in
+                        Entry(hint: "server address", send: "use", unit: u, keys: .address, start: model.account.address?.absoluteString ?? "") { text in
                             guard model.account.setAddress(text) else { throw ServerError(status: 0, message: "not an address") }
                             typingServer = false
                         }
@@ -35,7 +35,7 @@ struct SignInView: View {
                 } else if let sent = asked {
                     VStack(alignment: .leading, spacing: 24 * u) {
                         Text("sent to \(sent.email)").font(.words(20 * u))
-                        Entry(hint: "code", send: "sign in", unit: u, keyboard: .numberPad, content: .oneTimeCode) { code in
+                        Entry(hint: "code", send: "sign in", unit: u, keys: .digits) { code in
                             try await model.account.signIn(request: sent.request, code: code)
                             model.signedIn()
                         }
@@ -44,7 +44,7 @@ struct SignInView: View {
                     .id("code") // a fresh field, not the one with the email in it
                 } else {
                     VStack(alignment: .leading, spacing: 24 * u) {
-                        Entry(hint: "email", send: "send code", unit: u, keyboard: .emailAddress, content: .emailAddress) { email in
+                        Entry(hint: "email", send: "send code", unit: u, keys: .email) { email in
                             asked = (email, try await model.account.requestCode(email))
                         }
                         Flow(across: 24 * u, down: 0) {

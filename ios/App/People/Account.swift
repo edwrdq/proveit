@@ -22,7 +22,7 @@ final class Account {
     @ObservationIgnored var changed: () -> Void = {}
     /// Called after signing out, in whatever way.
     @ObservationIgnored var signedOut: () -> Void = {}
-    @ObservationIgnored let stills = NSCache<NSString, UIImage>()
+    @ObservationIgnored let stills = NSCache<NSString, Picture>()
 
     /// The server to use, unless another address is entered in settings.
     static let standardServer = Server.address(from: Bundle.main.object(forInfoDictionaryKey: "ProveitServer") as? String ?? "")
@@ -176,10 +176,10 @@ final class Account {
     }
 
     /// Kept in memory only. Nothing of a friend's is saved on this phone.
-    func still(_ share: String) async -> UIImage? {
+    func still(_ share: String) async -> Picture? {
         if let known = stills.object(forKey: share as NSString) { return known }
         guard let link = try? await links(share), let (data, _) = try? await URLSession(configuration: .ephemeral).data(from: link.still),
-              let image = UIImage(data: data) else { return nil }
+              let image = Picture(data: data) else { return nil }
         stills.setObject(image, forKey: share as NSString)
         return image
     }

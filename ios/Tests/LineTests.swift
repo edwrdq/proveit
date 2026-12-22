@@ -20,8 +20,10 @@ struct LineTests {
 
     /// Two real connections in one app, with the notes carried over as text.
     @Test(.timeLimit(.minutes(1))) func twoLinesConnect() async throws {
+        #if os(iOS)
         // No sound: the test must not ask for the microphone.
         RTCAudioSession.sharedInstance().useManualAudio = true
+        #endif
         let factory = RTCPeerConnectionFactory()
         let track = factory.audioTrack(with: factory.audioSource(with: nil), trackId: "voice")
         let a = Seen(), b = Seen()

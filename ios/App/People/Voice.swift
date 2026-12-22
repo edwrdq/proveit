@@ -84,10 +84,12 @@ final class Voice {
     }
 
     private func prepare() {
+        #if os(iOS)
         let audio = RTCAudioSessionConfiguration.webRTC()
         // Music from another app plays on. Without headphones, the speaker is used and not the earpiece.
         audio.categoryOptions = [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP]
         RTCAudioSessionConfiguration.setWebRTC(audio)
+        #endif
         let factory = RTCPeerConnectionFactory()
         track = factory.audioTrack(with: factory.audioSource(with: nil), trackId: "voice")
         track?.isEnabled = !isMuted

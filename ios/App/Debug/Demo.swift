@@ -19,8 +19,9 @@ struct Demo {
 
     /// Tells scripts/simulator-screenshots that the screen is there. A simulator
     /// can write to the disk of the computer it runs on.
-    static func ready() {
-        if requested != nil { try? Data().write(to: URL(filePath: "/tmp/proveit-ready")) }
+    /// On a Mac it also says which window to photograph.
+    static func ready(_ window: Int = 0) {
+        if requested != nil { try? Data("\(window)".utf8).write(to: URL(filePath: "/tmp/proveit-ready")) }
     }
 
     static var running: Bool { requested != nil }
@@ -60,6 +61,11 @@ struct Demo {
         model.choose { $0.tagID = ids["chem"] }
         switch name {
         case "recording", "dimmed": model.show(.recording, face: .init(hours: "1", minutes: "24"))
+        #if os(macOS)
+        case "corner":
+            model.show(.recording, face: .init(hours: "1", minutes: "24"))
+            model.small = true
+        #endif
         case "paused": model.show(.recording, face: .init(hours: "12", minutes: "59", paused: true))
         case "finished": model.show(.finished(last!))
         case "share": model.show(.finished(last!)); model.sharing = last
@@ -92,7 +98,7 @@ struct Demo {
         feed.shares = [share("s1", ben, 190, "essay", true), share("s2", ann, 84, "chem"), share("s3", cat, 50, "reading")]
         feed.mine = [share("s4", me, 84, "chem")]
         for s in feed.shares + feed.mine {
-            model.account.stills.setObject(UIImage(contentsOfFile: images.appending(path: "clip.png").path)!, forKey: s.id as NSString)
+            model.account.stills.setObject(Picture(contentsOfFile: images.appending(path: "clip.png").path)!, forKey: s.id as NSString)
         }
         model.account.pretend(Me(id: "me", username: "eddy", email: "eddy@example.com", code: "p4xk9rtm", showsWorking: name == "me",
                                  refusesNudges: false, usedBytes: 42e6, totalBytes: 500e6, blocked: []), feed)
@@ -114,7 +120,14 @@ struct Demo {
         case "me": model.path = [.friends, .settings]
         case "add": model.path = [.friends, .addFriend]
         case "news": model.pretendNews()
-        case "audience": model.show(.finished(mine)); model.sharing = mine
+        case "audience":
+            model.show(.finished(mine))
+            #if os(iOS)
+            model.sharing = mine
+            #else
+            model.show(.home)
+            model.path = [.audience(mine.id)]
+            #endif
         default: model.path = [.friends]
         }
     }
@@ -125,8 +138,12 @@ struct Demo {
         if let first {
             try! FileManager.default.copyItem(at: files.still(first.id), to: files.still(s.id))
         } else {
+            #if os(iOS)
             let clip = images.appending(path: "clip.png")
-            try! Film.jpeg(Film.thumbnail(clip, longest: 1440), to: files.still(s.id))
+            #else
+            let clip = images.appending(path: "d_clip.png")
+            #endif
+            try! Film.jpeg(Film.thumbnail(clip, longest: 1600), to: files.still(s.id))
         }
         try? FileManager.default.removeItem(at: files.frames(s.id))
         try? FileManager.default.copyItem(at: images.appending(path: "demo.mp4"), to: files.video(s.id))

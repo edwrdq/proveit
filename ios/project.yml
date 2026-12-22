@@ -11,6 +11,7 @@ packages:
 options:
   deploymentTarget:
     iOS: "17.0"
+    macOS: "14.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -90,6 +91,85 @@ targets:
         UIAppFonts: *fonts
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # The Mac app: the same model, sync and small parts, with windows of its own.
+  proveitMac:
+    productName: proveit
+    type: application
+    platform: macOS
+    sources:
+      - Mac
+      - path: App
+        includes:
+          - AppModel.swift
+          - Page.swift
+          - Platform.swift
+          - Debug/Demo.swift
+          - Design/*.swift
+          - Finished/Maker.swift
+          - History/Strip.swift
+          - People/Account.swift
+          - People/Acts.swift
+          - People/Feed.swift
+          - People/Keychain.swift
+          - People/Line.swift
+          - People/Together.swift
+          - People/Uploader.swift
+          - People/Voice.swift
+          - Recording/Diagnostics.swift
+          - Recording/EndWord.swift
+          - Recording/Files.swift
+      - Shared/Palette.swift
+      - { path: Fonts, type: folder, buildPhase: resources } # ATSApplicationFontsPath wants a folder
+      - { path: ../design/wordmark.svg, buildPhase: resources }
+      - { path: ../design/wordmark-full.svg, buildPhase: resources }
+      - { path: ../design/question-marks.svg, buildPhase: resources }
+      - { path: ../design/pen-circles.json, buildPhase: resources }
+    dependencies:
+      - package: ProveitCore
+      - package: WebRTC
+    settings:
+      base:
+        PRODUCT_NAME: proveit
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.edwrdq.proveit
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "NO"
+        ENABLE_HARDENED_RUNTIME: "YES" # Apple wants it for apps from outside its store
+        CODE_SIGN_IDENTITY: "-" # signed by nobody, until there is a paid account
+    entitlements:
+      path: Mac/proveit.entitlements
+      properties:
+        com.apple.security.device.camera: true
+        com.apple.security.device.audio-input: true
+        # The WebRTC framework inside has another signature than the app. Take this out with a real signature.
+        com.apple.security.cs.disable-library-validation: true
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: proveit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        ATSApplicationFontsPath: Fonts
+        ProveitServer: https://proveit.edwrdq.com
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.edwrdq.proveit
+            CFBundleURLSchemes: [proveit]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSCameraUsageDescription: Films you while you work, one picture every 5 seconds. Everything stays on this Mac unless you share it.
+        NSMicrophoneUsageDescription: For voice chat, only while you turn it on. Nothing is recorded.
+  proveitMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+        excludes: [ActivityTests.swift, ShareCardTests.swift] # about what only the iPhone has
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.edwrdq.proveit.mac.tests
+        CODE_SIGN_IDENTITY: "-"
+    dependencies:
+      - target: proveitMac
   proveitTests:
     type: bundle.unit-test
     platform: iOS
@@ -101,6 +181,13 @@ targets:
     dependencies:
       - target: proveit
 schemes:
+  proveitMac:
+    build:
+      targets:
+        proveitMac: all
+        proveitMacTests: [test]
+    test:
+      targets: [proveitMacTests]
   proveit:
     build:
       targets:

@@ -331,10 +331,10 @@ extension Uploader: URLSessionTaskDelegate {
         let name = task.taskDescription ?? ""
         MainActor.assumeIsolated {
             // A few more seconds to tell the server, if iOS woke us for this.
-            let work = UIApplication.shared.beginBackgroundTask()
+            let work = Platform.finishing()
             Task {
                 await done(name, ok: ok)
-                UIApplication.shared.endBackgroundTask(work)
+                work.done()
             }
         }
     }
@@ -354,13 +354,13 @@ enum Shrink {
         try? FileManager.default.removeItem(at: draft)
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw Film.Failure.badVideo }
-        let size = try await track.load(.naturalSize), width = min(540, size.width)
-        if size.width <= 540 {
+        let size = try await track.load(.naturalSize), short = min(size.width, size.height) // a computer's videos lie on their side
+        if short <= 540 {
             try FileManager.default.copyItem(at: source, to: draft) // costs no space on Apple's file system
             _ = try FileManager.default.replaceItemAt(file, withItemAt: draft)
             return
         }
-        let height = (size.height * width / size.width / 2).rounded() * 2
+        let width = (size.width * 540 / short / 2).rounded() * 2, height = (size.height * 540 / short / 2).rounded() * 2
         let reader = try AVAssetReader(asset: asset), writer = try AVAssetWriter(outputURL: draft, fileType: .mp4)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
@@ -381,12 +381,5 @@ enum Shrink {
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? Film.Failure.cannotWrite }
         _ = try FileManager.default.replaceItemAt(file, withItemAt: draft)
-    }
-}
-
-/// Only UIKit's old style of app object hears that uploads finished.
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
-        Uploader.finishedWaking = completionHandler
     }
 }

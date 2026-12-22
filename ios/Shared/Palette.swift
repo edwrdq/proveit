@@ -9,14 +9,22 @@ enum Palette {
     /// black, on footage, and in pictures that leave the phone.
     static let chalk = Color(hex: 0xF3EDE0)
     static let night = Color(hex: 0x17130F)
-    /// In dark mode, paper and ink change places. iOS asks again when it is switched.
-    static let paper = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? night : chalk) })
-    static let ink = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? chalk : night) })
+    /// In dark mode, paper and ink change places. The system asks again when it is switched.
+    static let paper = Color(light: chalk, dark: night)
+    static let ink = Color(light: night, dark: chalk)
     static let red = Color(hex: 0xD6361F)
 }
 
 // An extension adds methods to a type that somebody else defined.
 private extension Color {
+    init(light: Color, dark: Color) {
+        #if os(iOS)
+        self.init(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? dark : light) })
+        #else
+        self.init(nsColor: NSColor(name: nil) { NSColor($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) })
+        #endif
+    }
+
     init(hex: UInt32) {
         self.init(
             .sRGB,

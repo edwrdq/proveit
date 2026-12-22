@@ -1,0 +1,22 @@
+#!/bin/bash
+# Runs the built Mac app and saves a picture of every screen. macOS only.
+# usage: mac-screenshots path/to/proveit.app output-folder
+set -euo pipefail
+app=$1 out=$2
+mkdir -p "$out"
+shoot() { # screen, file name
+  : > /tmp/proveit-ready # empty until the app writes the number of its window
+  "$app/Contents/MacOS/proveit" -demo "$1" "$PWD/design/screens/images" >/dev/null 2>>"$out/log.txt" &
+  local pid=$!
+  for _ in $(seq 60); do [ -s /tmp/proveit-ready ] && break; sleep 0.5; done
+  [ -s /tmp/proveit-ready ] || { echo "$2 never appeared" >&2; cat "$out/log.txt" >&2; exit 1; }
+  sleep 3.5 # the wordmark takes about 3 seconds to write itself
+  screencapture -x -o -l "$(cat /tmp/proveit-ready)" "$out/$2.png"
+  kill $pid; wait $pid 2>/dev/null || true
+}
+dark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; sleep 1; }
+dark false
+for screen in start recording corner paused finished leftover history month all day signin friends person group joining together room voice talking countdown shared me add audience news; do shoot $screen $screen; done
+dark true
+for screen in start recording finished history month day friends group room me news; do shoot $screen dark-$screen; done
+dark false

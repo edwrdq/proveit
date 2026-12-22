@@ -1,5 +1,7 @@
 import AVFoundation
+#if os(iOS)
 import Photos
+#endif
 import ProveitCore
 import SwiftUI
 import UserNotifications
@@ -107,12 +109,15 @@ final class AppModel {
 
     // MARK: choosing
 
+    enum Source: String, Codable { case desk, screen }
+
     struct Choice: Codable, Equatable {
         var mode = Plan.Mode.stopwatch
         var tagID: String?
         var timer = Defaults.timerMinutes
         var work = Defaults.pomodoroWorkMinutes
         var rest = Defaults.pomodoroBreakMinutes
+        var film: Source? // only a computer has a choice. nil is the desk
 
         var plan: Plan {
             switch mode {
@@ -158,7 +163,13 @@ final class AppModel {
 
     /// Without the camera a session still runs. It just has no video.
     func start() async {
-        _ = await Camera.allowed()
+        let ready = await camera.ready()
+        #if os(macOS)
+        // Closing macOS's picker of screens means not to start yet.
+        if !ready, choice.film == .screen { return }
+        #else
+        _ = ready
+        #endif
         if choice.mode == .timer {
             // Asked here, where the reason is obvious. Refusing is fine.
             _ = await allowNotifications()
@@ -186,11 +197,13 @@ final class AppModel {
         // With voice on, the others can start it while this phone is locked.
         if inBackground { notifyAtEnd() }
         ticker?.invalidate()
-        ticker = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        let ticker = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             // Timers fire on the main thread; this tells the compiler so.
             MainActor.assumeIsolated { self?.tick() }
         }
-        ticker?.tolerance = 0.1 // lets the phone group wake-ups
+        ticker.tolerance = 0.1 // lets the phone group wake-ups
+        RunLoop.main.add(ticker, forMode: .common) // also while a menu is open or a window is dragged
+        self.ticker = ticker
     }
 
     private func tick() {
@@ -209,7 +222,7 @@ final class AppModel {
         refresh()
     }
 
-    private var inBackground: Bool { UIApplication.shared.applicationState == .background }
+    private var inBackground: Bool { Platform.isAsleep }
 
     private func filmIfDue(_ session: Session, _ now: Date) {
         guard !inBackground,
@@ -267,6 +280,11 @@ final class AppModel {
             """)
         reload()
         stage = .finished(session)
+        #if os(macOS)
+        small = false
+        // It may be behind other windows.
+        if session.plan.mode == .timer, !NSApp.isActive { notifyDone(tagName(session)) }
+        #endif
         maker.make(session.id)
     }
 
@@ -335,12 +353,15 @@ final class AppModel {
 
     private func notifyAtEnd() {
         guard let session = keeper.current, let end = session.timerEnd else { return }
-        let tag = tagName(session)
+        notifyDone(tagName(session), in: end.timeIntervalSinceNow)
+    }
+
+    private func notifyDone(_ tag: String?, in seconds: TimeInterval = 0) {
         let content = UNMutableNotificationContent()
         content.title = "done"
         if let tag { content.body = tag }
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "end", content: content, trigger: trigger))
     }
 
@@ -463,8 +484,9 @@ final class AppModel {
     }
 
     func link(_ path: String) -> URL? { account.address?.appending(path: path) }
-    func open(_ page: String) { if let url = link(page) { UIApplication.shared.open(url) } }
+    func open(_ page: String) { if let url = link(page) { Platform.open(url) } }
 
+    #if os(iOS)
     /// Saves somebody's video, because they asked for it. Says how it went.
     func saveToPhotos(_ remote: URL) async throws -> String {
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { return "allow photos in settings" }
@@ -475,11 +497,17 @@ final class AppModel {
         try await PHPhotoLibrary.shared().performChanges { _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
         return "saved"
     }
+    #endif
 
     /// Frames per session are known from the video itself, since the frames are gone.
     func videoSeconds(_ id: String) -> Double {
         AVURLAsset(url: files.video(id)).duration.seconds
     }
+
+    #if os(macOS)
+    /// The corner timer instead of the window.
+    var small = false
+    #endif
 
     /// The session whose card is being shared.
     var sharing: Session?

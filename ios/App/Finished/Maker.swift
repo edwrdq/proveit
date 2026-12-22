@@ -26,7 +26,7 @@ final class Maker {
         states[session] = .making
         // Ask iOS for a little more time if the user leaves right now. If that is
         // not enough, the next launch starts over: the frames are still there.
-        let work = UIApplication.shared.beginBackgroundTask()
+        let work = Platform.finishing()
         Task {
             // detached: off the main thread, so the screen keeps moving.
             let state = await Task.detached(priority: .userInitiated) { [files] in
@@ -35,7 +35,7 @@ final class Maker {
             states[session] = state
             if state == .ready { made() }
             Diagnostics.note("video \(session): \(state)")
-            UIApplication.shared.endBackgroundTask(work)
+            work.done()
         }
     }
 }
@@ -49,7 +49,7 @@ enum Film {
             return files.exists(video) ? .ready : .nothingFilmed
         }
         do {
-            try jpeg(slices(frames, count: 11, size: CGSize(width: 1080, height: 1440)), to: files.still(session))
+            try jpeg(slices(frames, count: 11, size: stillSize), to: files.still(session))
             let draft = files.folder(session).appending(path: "draft.mp4")
             try? FileManager.default.removeItem(at: draft)
             try await write(frames, to: draft)
@@ -67,6 +67,13 @@ enum Film {
     /// 540 x 960 at about 1.5 Mbit/s: an hour of work is 24 seconds and some 4.5 MB.
     /// The same video stays on the phone, is shared and is backed up.
     static let longest = 960, bitRate = 1_500_000
+
+    /// The shape of the finished screen, on the phone and on a computer.
+    #if os(iOS)
+    static let stillSize = CGSize(width: 1080, height: 1440)
+    #else
+    static let stillSize = CGSize(width: 1600, height: 640)
+    #endif
 
     private static func write(_ frames: [URL], to file: URL) async throws {
         guard let first = thumbnail(frames[0], longest: longest) else { throw Failure.cannotWrite }
