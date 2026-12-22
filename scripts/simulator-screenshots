@@ -13,7 +13,10 @@ xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
 for screen in start look recording dimmed paused finished leftover history month all day share signin friends person group shared me add audience news; do
+  rm -f /tmp/proveit-ready
   xcrun simctl launch --terminate-running-process "$device" $id -demo $screen "$images" >/dev/null
+  for _ in $(seq 60); do [ -e /tmp/proveit-ready ] && break; sleep 1; done
+  [ -e /tmp/proveit-ready ] || { echo "$screen never appeared" >&2; exit 1; }
   sleep 5 # the wordmark takes about 3 seconds to write itself
   xcrun simctl io "$device" screenshot "$out/$screen.png" 2>/dev/null
 done

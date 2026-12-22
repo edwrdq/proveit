@@ -33,7 +33,11 @@ final class Camera: NSObject, @unchecked Sendable {
     }
 
     /// Asks the user the first time only.
-    static func allowed() async -> Bool { await AVCaptureDevice.requestAccess(for: .video) }
+    static func allowed() async -> Bool {
+        // The question would cover every picture that CI takes.
+        if await Demo.running { return true }
+        return await AVCaptureDevice.requestAccess(for: .video)
+    }
 
     static var isRefused: Bool {
         let status = AVCaptureDevice.authorizationStatus(for: .video)

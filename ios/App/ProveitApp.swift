@@ -13,6 +13,7 @@ struct ProveitApp: App {
             RootView()
                 .environment(model) // every view below can ask for it
                 .onOpenURL { model.opened($0) }
+                .onAppear { Demo.ready() }
                 .task { await model.refreshPeople() }
                 .onChange(of: phase) { _, new in model.phaseChanged(new) }
         }

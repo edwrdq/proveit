@@ -17,6 +17,13 @@ struct Demo {
         return Demo(name: args[i + 1], images: URL(filePath: args[i + 2]))
     }
 
+    /// Tells scripts/simulator-screenshots that the screen is there. A simulator
+    /// can write to the disk of the computer it runs on.
+    static func ready() {
+        if requested != nil { try? Data().write(to: URL(filePath: "/tmp/proveit-ready")) }
+    }
+
+    static var running: Bool { requested != nil }
     static var period: Period { requested.flatMap { Period(rawValue: $0.name) } ?? .week }
     static var dimmed: Bool { requested?.name == "dimmed" }
 
@@ -33,13 +40,15 @@ struct Demo {
         let calendar = Calendar.current
         let monday = calendar.dateInterval(of: .weekOfYear, for: now)!.start
         let shift = name == "history" ? -7 : 0 // a full week lies in the past
+        var first: Session?
         func add(_ day: Int, _ minutes: Double, _ tag: String) -> Session {
             let start = calendar.date(byAdding: .day, value: day, to: monday)!.addingTimeInterval(9 * 3600)
             var s = Session(tagID: ids[tag], plan: .stopwatch, now: start, calendar: calendar)
             s.endedAt = start + minutes * 60
             try! store.save(s, now: now)
             try! files.prepare(s.id)
-            fake(s, files)
+            fake(s, files, like: first)
+            first = first ?? s
             return s
         }
         var last: Session?
@@ -95,16 +104,25 @@ struct Demo {
         }
     }
 
-    private func fake(_ s: Session, _ files: Files) {
-        let clip = images.appending(path: "clip.png")
-        try? Film.jpeg(Film.sheet([clip]), to: files.sheet(s.id))
-        try? Film.jpeg(Film.thumbnail(clip, longest: 1440), to: files.still(s.id))
+    /// The pictures are made for the first session and copied for the others:
+    /// making them takes long in CI's slow simulators.
+    private func fake(_ s: Session, _ files: Files, like first: Session?) {
+        if let first {
+            try! FileManager.default.copyItem(at: files.sheet(first.id), to: files.sheet(s.id))
+            try! FileManager.default.copyItem(at: files.still(first.id), to: files.still(s.id))
+        } else {
+            let clip = images.appending(path: "clip.png")
+            try! Film.jpeg(Film.sheet([clip]), to: files.sheet(s.id))
+            try! Film.jpeg(Film.thumbnail(clip, longest: 1440), to: files.still(s.id))
+        }
         try? FileManager.default.removeItem(at: files.frames(s.id))
         try? FileManager.default.copyItem(at: images.appending(path: "demo.mp4"), to: files.video(s.id))
     }
 }
 #else
 enum Demo {
+    static func ready() {}
+    static let running = false
     static let period = Period.week
     static let dimmed = false
 }
