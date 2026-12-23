@@ -1,6 +1,6 @@
 # Additions to the licence
 
-Copyright (C) 2026 edwrdq and contributors
+Copyright (C) 2026 Edward Quintero and contributors
 
 proveit is free software under the GNU Affero General Public License, version 3 or, at your option, any later version. The full text is in [LICENSE](LICENSE). Two things are added to it, as its section 7 allows.
 
