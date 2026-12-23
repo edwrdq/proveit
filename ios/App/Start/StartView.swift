@@ -8,6 +8,8 @@ struct StartView: View {
     var body: some View {
         GeometryReader { proxy in
             let f = Frame390(proxy), u = f.unit
+            // Up to the top of `remind` and `look`, which are 44 high at every text size.
+            let bottom = 226 * u + 44
             ZStack(alignment: .topLeading) {
                 Palette.paper
 
@@ -20,13 +22,13 @@ struct StartView: View {
                     }
                     .padding(.leading, 28 * u)
                     .padding(.top, 98 * u)
-                    .padding(.bottom, 24 * u)
+                    .padding(.bottom, max(0, 278 * u - bottom))
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .padding(.top, f.top)
-                .padding(.bottom, 254 * u)
+                .padding(.bottom, bottom)
 
                 HStack {
                     Wordmark(drawing: .full, height: 58 * u)

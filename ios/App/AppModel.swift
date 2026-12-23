@@ -85,7 +85,10 @@ final class AppModel {
         answeredWorking = (try? store.note("answeredWorking")) == "yes"
         account.signedOut = { [weak self] in self?.uploader.cancelAll() }
         maker.made = { [weak self] in self?.backUpSoon() }
-        account.changed = { [weak self] in self?.reload() }
+        account.changed = { [weak self] in
+            self?.dropDeleted()
+            self?.reload()
+        }
         together.model = self
         reload()
     }
@@ -300,6 +303,7 @@ final class AppModel {
     // MARK: launching, leaving and returning
 
     private func recover() {
+        dropDeleted()
         switch attempt({ try keeper.recover() }) ?? .nothing {
         case .nothing:
             Activities.end()
@@ -424,6 +428,14 @@ final class AppModel {
         uploader.cancel(session.id)
         reload()
         syncSoon()
+    }
+
+    /// A session deleted on another device: its pictures and video go here too.
+    /// Goes by the folders that are there, never by a name the server made up.
+    private func dropDeleted() {
+        guard let deleted = attempt({ try store.deletedSessions() }), !deleted.isEmpty else { return }
+        for id in files.sessions() where deleted.contains(id) { files.delete(id) }
+        for job in uploader.jobs where deleted.contains(job.session) { uploader.cancel(job.session) }
     }
 
     // MARK: people

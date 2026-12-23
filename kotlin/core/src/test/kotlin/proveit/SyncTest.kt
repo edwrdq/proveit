@@ -70,6 +70,7 @@ class SyncTest {
         b.store.deleteSession(s.id, b.clock.now)
         b.sync(); a.sync()
         assertTrue(a.store.sessions().isEmpty())
+        assertEquals(setOf(s.id), a.store.deletedSessions()) // so that its video can go
     }
 
     @Test fun aRunningSessionWaitsUntilItIsOver() {

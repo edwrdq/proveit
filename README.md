@@ -48,7 +48,7 @@ With a free Apple ID the app stops opening after 7 days. Run the script again, a
     scripts/test-core     # sessions, storage and sync. Needs Docker.
     server/test/run       # the server. Needs Node 22, Docker and PocketBase.
 
-GitHub Actions also runs the app's tests and takes a picture of every screen.
+GitHub Actions runs the server's tests and the app's tests, and takes a picture of every screen.
 
 ## Licence
 

@@ -115,7 +115,8 @@ abstract class SharedModel(val files: Files, protected val store: Store, sound: 
     protected fun launch() {
         val left = keeper.recover()
         reload()
-        people.account.synced = { reload() }
+        dropDeleted()
+        people.account.synced = { dropDeleted(); reload() }
         // Videos that were not done when the app was closed.
         for (s in sessions) if (files.frames(s.id).exists()) make(s.id)
         when (left) {
@@ -260,6 +261,15 @@ abstract class SharedModel(val files: Files, protected val store: Store, sound: 
     // history
 
     fun retag(s: Session, tag: String?) { store.save(s.copy(tagID = tag), now()); reload(); people.syncSoon() }
+    /** A session deleted on another device: its pictures and video go here too.
+        Goes by the folders that are there, never by a name the server made up. */
+    private fun dropDeleted() {
+        val deleted = store.deletedSessions()
+        if (deleted.isEmpty()) return
+        people.uploads.jobs.map { it.session }.filter { it in deleted }.forEach(people.uploads::cancel)
+        // Behind a video that may be in the making.
+        maker.execute { for (id in files.sessions()) if (id in deleted) { files.folder(id).deleteRecursively(); videos.remove(id) } }
+    }
     fun delete(s: Session) {
         store.deleteSession(s.id, now())
         people.uploads.cancel(s.id)

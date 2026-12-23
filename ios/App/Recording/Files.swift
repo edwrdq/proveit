@@ -43,5 +43,10 @@ struct Files: Sendable {
 
     func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
+    /// Every session that has a folder.
+    func sessions() -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: root.appending(path: "sessions").path)) ?? []
+    }
+
     func delete(_ session: String) { try? FileManager.default.removeItem(at: folder(session)) }
 }

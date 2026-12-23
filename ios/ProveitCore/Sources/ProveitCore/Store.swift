@@ -74,6 +74,11 @@ public final class Store: @unchecked Sendable {
         try markDeleted(.session, id, now)
     }
 
+    /// The IDs of sessions deleted here or on another device.
+    public func deletedSessions() throws -> Set<String> {
+        Set(try query("SELECT id FROM records WHERE kind = 'session' AND deleted = 1", []) { $0.text(0) })
+    }
+
     // MARK: tags
 
     /// Tags that can be picked, oldest first.
